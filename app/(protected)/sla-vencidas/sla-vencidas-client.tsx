@@ -745,6 +745,7 @@ export default function SlaVencidasClient({ role }: SlaVencidasClientProps) {
             const visibleHeaderCount = [
               exportColumns.includes("nombre"),
               exportColumns.includes("tc") || exportColumns.includes("cedula"),
+              exportColumns.includes("contactoEstado"),
               exportColumns.includes("mensajero"),
               exportColumns.includes("provincia") || exportColumns.includes("zona"),
               exportColumns.includes("tipoTarjeta") || exportColumns.includes("adicional"),
@@ -791,6 +792,15 @@ export default function SlaVencidasClient({ role }: SlaVencidasClientProps) {
                         columnKey="tc"
                         label="TC / Cédula"
                         width={columnWidths.tc}
+                        onResize={onColumnResize}
+                        className="px-3"
+                      />
+                    ) : null}
+                    {exportColumns.includes("contactoEstado") ? (
+                      <ResizableHeader
+                        columnKey="contactoEstado"
+                        label="Gestión Contacto"
+                        width={columnWidths.contactoEstado}
                         onResize={onColumnResize}
                         className="px-3"
                       />
