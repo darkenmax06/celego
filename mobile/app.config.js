@@ -19,7 +19,15 @@ module.exports = {
         "android.permission.VIBRATE",
       ],
     },
-    ios: { bundleIdentifier: "com.celego.mensajeros" },
+    ios: {
+      bundleIdentifier: "com.celego.mensajeros",
+      supportsTablet: false,
+      infoPlist: {
+        // The app only uses the encryption built into iOS (HTTPS).
+        ITSAppUsesNonExemptEncryption: false,
+        ...(allowHttp && { NSAppTransportSecurity: { NSAllowsArbitraryLoads: true } }),
+      },
+    },
     plugins: [
       [
         "expo-camera",

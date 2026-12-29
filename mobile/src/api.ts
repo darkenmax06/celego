@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import type { AppState, Assignment, Delivery, Incident } from "./state";
 
 const TIMEOUT_MS = 20_000;
@@ -42,7 +43,7 @@ export function login(baseUrl: string, email: string, password: string) {
 export async function registerDevice(state: AppState, deviceId: string) {
   const res = await call<{ device: { status: string } }>(
     `${state.baseUrl}/api/mobile/devices`,
-    json(state, { deviceId, platform: "ANDROID" }),
+    json(state, { deviceId, platform: Platform.OS.toUpperCase() }),
   );
   return res.device.status;
 }

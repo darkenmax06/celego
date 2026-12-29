@@ -66,6 +66,7 @@ export function PhotoScreen({
   const [accepted, setAccepted] = useState<string[]>([]);
   const [preview, setPreview] = useState("");
   const [ready, setReady] = useState(false);
+  const [flash, setFlash] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function take() {
@@ -99,7 +100,20 @@ export function PhotoScreen({
   return (
     <View style={styles.camera}>
       <View style={styles.cameraPanel}>
-        <Text style={styles.cameraTitle}>{STEPS[accepted.length]}</Text>
+        <View style={styles.cameraHeader}>
+          <Text style={styles.cameraTitle}>{STEPS[accepted.length]}</Text>
+          {preview ? null : (
+            <Pressable
+              style={[styles.outlineBtn, flash && styles.flashOn]}
+              onPress={() => setFlash(!flash)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: flash }}
+              accessibilityLabel="Flash"
+            >
+              <Text style={[styles.btnText, flash && styles.flashOnText]}>{flash ? "Flash: sí" : "Flash: no"}</Text>
+            </Pressable>
+          )}
+        </View>
         <Text style={styles.cameraText}>
           {card.recipientName} · tarjeta terminada en {card.scanVerification.last4}
         </Text>
@@ -107,8 +121,9 @@ export function PhotoScreen({
       {preview ? (
         <Image source={{ uri: preview }} style={{ flex: 1 }} resizeMode="contain" accessibilityLabel="Foto tomada" />
       ) : (
-        // Its white flash covers the whole app and stays there if the camera closes meanwhile.
-        <CameraView ref={camera} style={{ flex: 1 }} animateShutter={false} onCameraReady={() => setReady(true)} />
+        // The light stays on instead of blinking, so glare on the ID is seen before the photo.
+        // The shutter effect covers the whole app and stays there if the camera closes meanwhile.
+        <CameraView ref={camera} style={{ flex: 1 }} enableTorch={flash} animateShutter={false} onCameraReady={() => setReady(true)} />
       )}
       <View style={styles.cameraPanel}>
         {busy ? (

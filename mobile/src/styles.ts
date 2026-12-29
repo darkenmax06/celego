@@ -21,6 +21,9 @@ export const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   camera: { flex: 1, backgroundColor: "#000" },
   cameraPanel: { backgroundColor: "#102033", paddingHorizontal: 16, paddingTop: 36, paddingBottom: 28, gap: 12 },
-  cameraTitle: { color: "#fff", fontSize: 18, fontWeight: "800" },
+  cameraHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  cameraTitle: { color: "#fff", fontSize: 18, fontWeight: "800", flexShrink: 1 },
+  flashOn: { backgroundColor: "#f5c542", borderColor: "#f5c542" },
+  flashOnText: { color: "#102033" },
   cameraText: { color: "#d6e5ef", fontSize: 14, lineHeight: 20 },
 });

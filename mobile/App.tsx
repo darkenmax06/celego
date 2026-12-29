@@ -5,6 +5,7 @@ import {
   AppState as PhoneState,
   BackHandler,
   FlatList,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -46,6 +47,15 @@ async function currentPlace(): Promise<Place | null> {
     : null;
 }
 
+/** Stays the same while the app is installed; the office activates this code. */
+async function readDeviceId() {
+  if (Platform.OS === "android") return `DEV-${(Application.getAndroidId() ?? "").slice(-10).toUpperCase()}`;
+  const id = await Application.getIosIdForVendorAsync();
+  // iOS has none until the phone is unlocked for the first time after a restart.
+  if (!id) throw new Error("El iPhone todavía no está listo. Desbloquéalo e intenta de nuevo.");
+  return `IOS-${id.replace(/-/g, "").slice(-12)}`;
+}
+
 /** Moves a photo out of the camera's cache, which the system may empty. */
 function keepPhoto(uri: string, name: string) {
   const target = new File(Paths.document, name);
@@ -75,7 +85,6 @@ export default function App() {
   const latest = useRef(state);
   const syncing = useRef(false);
   const place = useRef<Promise<Place | null> | null>(null);
-  const deviceId = useMemo(() => `DEV-${(Application.getAndroidId?.() ?? "").slice(-10).toUpperCase()}`, []);
 
   const update = useCallback(async (change: (current: AppState) => Partial<AppState>) => {
     latest.current = { ...latest.current, ...change(latest.current) };
@@ -99,6 +108,7 @@ export default function App() {
     if (syncing.current || !latest.current.token) return;
     syncing.current = true;
     try {
+      const deviceId = await readDeviceId();
       const status = await registerDevice(latest.current, deviceId);
       if (status !== "ACTIVE") {
         setMessage(`Este teléfono espera que la oficina lo active.\nCódigo: ${deviceId}`);
@@ -144,7 +154,7 @@ export default function App() {
     } finally {
       syncing.current = false;
     }
-  }, [deviceId, update]);
+  }, [update]);
 
   useEffect(() => {
     if (!loaded || !state.token) return;
