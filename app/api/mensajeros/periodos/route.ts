@@ -18,6 +18,7 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("LOCK"), periodId: z.string().cuid(), messengerId: z.string().cuid() }),
   z.object({ action: z.literal("UNLOCK"), periodId: z.string().cuid(), messengerId: z.string().cuid() }),
   z.object({ action: z.literal("LOCK_ALL"), periodId: z.string().cuid() }),
+  z.object({ action: z.literal("UPDATE_DATES"), periodId: z.string().cuid(), from: z.string(), to: z.string() }),
   z.object({ action: z.literal("REGENERATE_REPORT"), periodId: z.string().cuid(), messengerId: z.string().cuid() }),
 ]);
 
@@ -28,6 +29,33 @@ const ROLES = ["ADMIN", "OPERADOR", "FACTURACION"] as const;
 function failure(error: unknown) {
   if (error instanceof PayrollError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
   throw error;
+}
+
+/** Parses a period's days and rejects inverted ranges or a clash with another period of the same scope. */
+async function resolveRange(input: { from: string; to: string; messengerId: string | null; excludeId?: string }) {
+  let fromDate: Date;
+  let toDate: Date;
+  try {
+    fromDate = toPayrollDay(input.from);
+    toDate = toPayrollDay(input.to);
+  } catch {
+    return { error: NextResponse.json({ error: "Fechas del periodo invalidas" }, { status: 400 }) };
+  }
+  if (fromDate > toDate) {
+    return { error: NextResponse.json({ error: "La fecha de inicio no puede ser posterior a la de corte" }, { status: 422 }) };
+  }
+
+  const sameScope = await prisma.payrollPeriod.findMany({ where: { messengerId: input.messengerId } });
+  const clash = sameScope.find((period) => period.id !== input.excludeId && periodsOverlap(period, { fromDate, toDate }));
+  if (clash) {
+    return {
+      error: NextResponse.json(
+        { error: `Se cruza con el periodo "${clash.label}" (${clash.fromDate.toISOString().slice(0, 10)} a ${clash.toDate.toISOString().slice(0, 10)})` },
+        { status: 409 },
+      ),
+    };
+  }
+  return { fromDate, toDate };
 }
 
 /** Periods that apply to a messenger (general plus its own), with its lock state and queued changes. */
@@ -80,22 +108,10 @@ export async function POST(request: Request) {
   const parsed = createSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Datos del periodo invalidos" }, { status: 400 });
 
-  let fromDate: Date;
-  let toDate: Date;
-  try {
-    fromDate = toPayrollDay(parsed.data.from);
-    toDate = toPayrollDay(parsed.data.to);
-  } catch {
-    return NextResponse.json({ error: "Fechas del periodo invalidas" }, { status: 400 });
-  }
-  if (fromDate > toDate) return NextResponse.json({ error: "La fecha de inicio no puede ser posterior a la de corte" }, { status: 422 });
-
   const messengerId = parsed.data.messengerId ?? null;
-  const sameScope = await prisma.payrollPeriod.findMany({ where: { messengerId } });
-  const clash = sameScope.find((period) => periodsOverlap(period, { fromDate, toDate }));
-  if (clash) {
-    return NextResponse.json({ error: `Se cruza con el periodo "${clash.label}" (${clash.fromDate.toISOString().slice(0, 10)} a ${clash.toDate.toISOString().slice(0, 10)})` }, { status: 409 });
-  }
+  const range = await resolveRange({ from: parsed.data.from, to: parsed.data.to, messengerId });
+  if ("error" in range) return range.error;
+  const { fromDate, toDate } = range;
 
   const period = await prisma.payrollPeriod.create({
     data: { label: parsed.data.label, fromDate, toDate, messengerId, createdById: auth.session.user.id },
@@ -116,6 +132,24 @@ export async function PATCH(request: Request) {
   if (!period) return NextResponse.json({ error: "Periodo no encontrado" }, { status: 404 });
 
   try {
+    if (body.action === "UPDATE_DATES") {
+      const range = await resolveRange({ from: body.from, to: body.to, messengerId: period.messengerId, excludeId: period.id });
+      if ("error" in range) return range.error;
+
+      const updated = await prisma.$transaction(async (tx) => {
+        // Moving the dates under a locked messenger would change a payment already closed.
+        const locked = await tx.payrollPeriodLock.count({ where: { periodId: period.id, status: "BLOQUEADO" } });
+        if (locked) {
+          throw new PayrollError("PERIODO_BLOQUEADO", `El periodo esta bloqueado para ${locked} mensajero(s): desbloquealo antes de cambiar las fechas`, 409);
+        }
+        const saved = await tx.payrollPeriod.update({ where: { id: period.id }, data: range });
+        const payments = await tx.messengerPayment.findMany({ where: { periodId: period.id }, select: { id: true } });
+        for (const payment of payments) await refreshPaymentTotals(tx, payment.id);
+        return saved;
+      });
+      return NextResponse.json({ period: updated });
+    }
+
     if (body.action === "LOCK_ALL") {
       if (period.messengerId) {
         return NextResponse.json({ error: "Un periodo propio de un mensajero se bloquea desde ese mensajero" }, { status: 422 });
