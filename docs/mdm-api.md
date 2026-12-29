@@ -95,7 +95,8 @@ Answer:
 Every change is written to the audit log.
 
 `GET /api/admin/mdm-positions?messengerId=<id>&day=YYYY-MM-DD` returns the points
-of one day in Santo Domingo time, oldest first.
+of one day in Santo Domingo time, oldest first, and the deliveries made that day.
+The panel turns them into stops (5 minutes within 80 m), trips and silences.
 
 The map loads its images from OpenStreetMap, so that service sees which area is
 being viewed. Messenger names and positions are never sent to it.

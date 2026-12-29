@@ -2,13 +2,15 @@
 
 import "leaflet/dist/leaflet.css";
 import type { LayerGroup, Map as LeafletMap } from "leaflet";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel } from "@/components/ui/panel";
-import { splitByGaps } from "@/lib/mdm-route";
+import { buildTimeline, precisePoints, splitByGaps, type TimelineEntry } from "@/lib/mdm-route";
 import { cn } from "@/lib/utils";
 import type { MdmDeviceRow, MdmPayload, MdmPosition } from "./mdm-client";
 
 type RoutePoint = MdmPosition & { speed: number | null; battery: number | null };
+type Delivery = { id: string; capturedAt: string; latitude: number | null; longitude: number | null; customer: string };
+type Route = { key: string; points: RoutePoint[]; deliveries: Delivery[] };
 type Shape =
   | { kind: "line"; points: Array<[number, number]>; gap: boolean }
   | { kind: "dot"; point: [number, number]; color: string; radius: number; label: string; fixed?: boolean };
@@ -18,8 +20,12 @@ const REFRESH_MS = 30_000;
 const LIVE_MS = 5 * 60_000;
 const SANTO_DOMINGO: [number, number] = [18.4861, -69.9312];
 const TIME_ZONE = "America/Santo_Domingo";
+const ARROW = "rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40";
+const CHIP = "rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50";
 const INPUT = "mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900";
 
+const DAY_MS = 86_400_000;
+const shiftDay = (day: string, days: number) => new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date());
 const time = (value: string) =>
   new Intl.DateTimeFormat("es-DO", { timeZone: TIME_ZONE, timeStyle: "short" }).format(new Date(value));
@@ -45,18 +51,25 @@ function liveShapes(devices: MdmDeviceRow[], now: number): Shape[] {
   });
 }
 
-function routeShapes(points: RoutePoint[]): Shape[] {
+const pointLabel = (point: RoutePoint) =>
+  [
+    time(point.capturedAt),
+    point.speed !== null ? `${Math.round(point.speed * 3.6)} km/h` : "",
+    point.accuracy !== null ? `±${Math.round(point.accuracy)} m` : "",
+    point.battery !== null ? `batería ${point.battery}%` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+const duration = (from: string, to: string) => {
+  const minutes = Math.round((Date.parse(to) - Date.parse(from)) / 60_000);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+};
+const distance = (meters: number) => (meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`);
+
+function routeShapes(points: RoutePoint[], timeline: TimelineEntry[], deliveries: Delivery[]): Shape[] {
   if (!points.length) return [];
   const parts = splitByGaps(points);
-  const label = (point: RoutePoint) =>
-    [
-      time(point.capturedAt),
-      point.speed !== null ? `${Math.round(point.speed * 3.6)} km/h` : "",
-      point.accuracy !== null ? `±${Math.round(point.accuracy)} m` : "",
-      point.battery !== null ? `batería ${point.battery}%` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
   const first = points[0];
   const last = points[points.length - 1];
   return [
@@ -65,14 +78,28 @@ function routeShapes(points: RoutePoint[]): Shape[] {
       return { kind: "line", points: [latLng(before[before.length - 1]), latLng(part[0])], gap: true };
     }),
     ...parts.map((part): Shape => ({ kind: "line", points: part.map(latLng), gap: false })),
-    ...points.slice(1, -1).map((point): Shape => ({ kind: "dot", point: latLng(point), color: "#2563eb", radius: 4, label: label(point) })),
-    { kind: "dot", point: latLng(last), color: "#dc2626", radius: 9, label: `Último: ${label(last)}` },
-    { kind: "dot", point: latLng(first), color: "#059669", radius: 7, label: `Inicio: ${label(first)}` },
+    ...points.slice(1, -1).map((point): Shape => ({ kind: "dot", point: latLng(point), color: "#2563eb", radius: 4, label: pointLabel(point) })),
+    ...timeline.filter((item) => item.kind === "stop").map(
+      (item): Shape => ({
+        kind: "dot",
+        point: [item.latitude, item.longitude],
+        color: "#d97706",
+        radius: 10,
+        label: `Parada de ${duration(item.from, item.to)} · ${time(item.from)} a ${time(item.to)}`,
+      }),
+    ),
+    { kind: "dot", point: latLng(last), color: "#dc2626", radius: 9, label: `Último: ${pointLabel(last)}` },
+    { kind: "dot", point: latLng(first), color: "#059669", radius: 7, label: `Inicio: ${pointLabel(first)}` },
+    ...deliveries.flatMap((item): Shape[] =>
+      item.latitude === null || item.longitude === null
+        ? []
+        : [{ kind: "dot", point: [item.latitude, item.longitude], color: "#7c3aed", radius: 8, label: `Entrega a ${item.customer} · ${time(item.capturedAt)}` }],
+    ),
   ];
 }
 
 /** `viewKey` changes when the map should move to show everything; a refresh keeps the user's view. */
-function MapView({ shapes, viewKey }: { shapes: Shape[]; viewKey: string }) {
+function MapView({ shapes, viewKey, focus }: { shapes: Shape[]; viewKey: string; focus: { point: [number, number]; label: string } | null }) {
   const container = useRef<HTMLDivElement>(null);
   const leaflet = useRef<{ L: typeof import("leaflet"); map: LeafletMap; layer: LayerGroup } | null>(null);
   const shownKey = useRef("");
@@ -117,19 +144,90 @@ function MapView({ shapes, viewKey }: { shapes: Shape[]; viewKey: string }) {
     }
     const points = shapes.flatMap((shape) => (shape.kind === "line" ? shape.points : [shape.point]));
     if (points.length && shownKey.current !== viewKey) {
+      // The timeline beside the map has just changed its width.
+      map.invalidateSize({ animate: false });
       map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 16 });
       shownKey.current = viewKey;
     }
   }, [ready, shapes, viewKey]);
 
+  useEffect(() => {
+    if (!ready || !leaflet.current || !focus) return;
+    const { L, map } = leaflet.current;
+    const label = document.createElement("span");
+    label.textContent = focus.label;
+    const marker = L.circleMarker(focus.point, { radius: 14, color: "#0f2544", weight: 4, fillOpacity: 0 })
+      .bindTooltip(label, { permanent: true, direction: "top", offset: [0, -12] })
+      .addTo(map);
+    if (!map.getBounds().pad(-0.1).contains(focus.point)) map.panTo(focus.point);
+    return () => {
+      marker.remove();
+    };
+  }, [ready, focus]);
+
   return <div ref={container} role="region" aria-label="Mapa de mensajeros" className="isolate h-[60vh] min-h-[360px] rounded-2xl border border-slate-200" />;
+}
+
+const ENTRY: Record<TimelineEntry["kind"], { label: string; dot: string }> = {
+  stop: { label: "Parada", dot: "bg-amber-600" },
+  move: { label: "En movimiento", dot: "bg-blue-600" },
+  gap: { label: "Sin reportes", dot: "bg-slate-400" },
+};
+
+function Timeline({
+  entries,
+  deliveries,
+  onPick,
+}: {
+  entries: TimelineEntry[];
+  deliveries: Delivery[];
+  onPick: (moment: string) => void;
+}) {
+  const rows = [
+    ...entries.map((item) => ({
+      key: `${item.kind}-${item.from}`,
+      at: item.from,
+      dot: ENTRY[item.kind].dot,
+      title: `${ENTRY[item.kind].label} · ${duration(item.from, item.to)}`,
+      detail: `${time(item.from)} a ${time(item.to)}${item.kind === "move" ? ` · ${distance(item.meters)}` : ""}`,
+    })),
+    ...deliveries.map((item) => ({
+      key: item.id,
+      at: item.capturedAt,
+      dot: "bg-violet-600",
+      title: `Entrega a ${item.customer}`,
+      detail: `${time(item.capturedAt)}${item.latitude === null ? " · sin ubicación" : ""}`,
+    })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+
+  return (
+    <section aria-label="Línea de tiempo" className="max-h-[68vh] overflow-y-auto rounded-2xl border border-slate-200 p-3">
+      <h3 className="px-2 pb-2 text-sm font-semibold text-slate-900">Línea de tiempo</h3>
+      <ol>
+        {rows.map((row) => (
+          <li key={row.key}>
+            <button type="button" onClick={() => onPick(row.at)} className="flex w-full gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-50">
+              <span aria-hidden className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", row.dot)} />
+              <span>
+                <span className="block text-sm font-semibold text-slate-800">{row.title}</span>
+                <span className="block text-xs text-slate-500">{row.detail}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {!rows.length ? <p className="px-2 text-sm text-slate-500">Todavía no hay suficientes reportes para armarla.</p> : null}
+    </section>
+  );
 }
 
 export default function MapClient() {
   const [data, setData] = useState<MdmPayload | null>(null);
   const [messengerId, setMessengerId] = useState("");
   const [day, setDay] = useState(today);
-  const [route, setRoute] = useState<{ key: string; points: RoutePoint[] } | null>(null);
+  const [route, setRoute] = useState<Route | null>(null);
+  /** Index of the point shown on the map, or null when nothing is picked. */
+  const [picked, setPicked] = useState<number | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
   const [error, setError] = useState("");
   const routeKey = messengerId ? `${messengerId}:${day}` : "";
@@ -149,7 +247,7 @@ export default function MapClient() {
           messengerId ? get(`/api/admin/mdm-positions?${params}`) : null,
         ]);
         setData(devices);
-        setRoute(positions ? { key: routeKey, points: positions.positions } : null);
+        setRoute(positions ? { key: routeKey, points: precisePoints(positions.positions as RoutePoint[]), deliveries: positions.deliveries } : null);
         setLoadedAt(Date.now());
         setError("");
       } catch (cause) {
@@ -174,13 +272,37 @@ export default function MapClient() {
   const people = new Map<string, string>();
   data?.messengers.forEach((item) => people.set(item.id, item.nombre));
   data?.devices.forEach((device) => people.set(device.messengerId, device.messenger.nombre));
-  const points = route && route.key === routeKey ? route.points : null;
-  const shapes = messengerId ? routeShapes(points ?? []) : liveShapes(data?.devices ?? [], loadedAt);
+  const current = route && route.key === routeKey ? route : null;
+  const points = current?.points ?? null;
+  const timeline = useMemo(() => buildTimeline(current?.points ?? []), [current]);
+  const shapes = useMemo(
+    () =>
+      messengerId
+        ? routeShapes(current?.points ?? [], timeline, current?.deliveries ?? [])
+        : liveShapes(data?.devices ?? [], loadedAt),
+    [messengerId, current, timeline, data, loadedAt],
+  );
+  const pickedPoint = picked === null ? null : (points?.[picked] ?? null);
+  const focus = useMemo(
+    () => (pickedPoint ? { point: latLng(pickedPoint), label: pointLabel(pickedPoint) } : null),
+    [pickedPoint],
+  );
+  const total = (kind: TimelineEntry["kind"]) => timeline.filter((item) => item.kind === kind);
+  const show = (id: string, date: string) => {
+    setMessengerId(id);
+    setDay(date);
+    setPicked(null);
+  };
+  /** Moves to the first point at or after a moment. */
+  const pickTime = (moment: string) => {
+    const index = points?.findIndex((point) => point.capturedAt >= moment) ?? -1;
+    setPicked(index >= 0 ? index : (points?.length ?? 0) - 1);
+  };
 
   let summary = "Cargando...";
   if (messengerId && points) {
     summary = points.length
-      ? `Ubicaciones: ${points.length} (${time(points[0].capturedAt)} a ${time(points[points.length - 1].capturedAt)}). Las líneas punteadas son tramos sin reportes.`
+      ? `De ${time(points[0].capturedAt)} a ${time(points[points.length - 1].capturedAt)} · ${distance(total("move").reduce((sum, item) => sum + item.meters, 0))} recorridos · ${total("stop").length} paradas · ${current?.deliveries.length ?? 0} entregas con foto`
       : "No hay ubicaciones ese día.";
   } else if (!messengerId && data) {
     summary = shapes.length
@@ -189,11 +311,11 @@ export default function MapClient() {
   }
 
   return (
-    <Panel title="Mapa y rutas" subtitle="Ubicación actual de los mensajeros fijos y su recorrido por día. Se actualiza cada 30 segundos.">
+    <Panel title="Mapa y rutas" subtitle="Elige un mensajero para ver su línea de tiempo y su recorrido de cualquiera de los últimos 90 días.">
       <div className="mb-4 flex flex-wrap gap-3">
         <label className="min-w-[220px] flex-1 text-xs font-semibold text-slate-600">
           Ver
-          <select value={messengerId} onChange={(event) => setMessengerId(event.target.value)} className={INPUT}>
+          <select value={messengerId} onChange={(event) => show(event.target.value, day)} className={INPUT}>
             <option value="">Todos, en vivo</option>
             {[...people].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => (
               <option key={id} value={id}>
@@ -202,17 +324,32 @@ export default function MapClient() {
             ))}
           </select>
         </label>
-        <label className={cn("text-xs font-semibold text-slate-600", !messengerId && "opacity-50")}>
-          Día
-          <input
-            type="date"
-            value={day}
-            max={today()}
-            disabled={!messengerId}
-            onChange={(event) => event.target.value && setDay(event.target.value)}
-            className={INPUT}
-          />
-        </label>
+        {messengerId ? (
+          <div className="flex items-end gap-2">
+            <button type="button" onClick={() => show(messengerId, shiftDay(day, -1))} aria-label="Día anterior" className={ARROW}>
+              ‹
+            </button>
+            <label className="text-xs font-semibold text-slate-600">
+              Día
+              <input
+                type="date"
+                value={day}
+                max={today()}
+                onChange={(event) => event.target.value && show(messengerId, event.target.value)}
+                className={INPUT}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={day >= today()}
+              onClick={() => show(messengerId, shiftDay(day, 1))}
+              aria-label="Día siguiente"
+              className={ARROW}
+            >
+              ›
+            </button>
+          </div>
+        ) : null}
       </div>
       {error ? (
         <p role="alert" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
@@ -222,7 +359,37 @@ export default function MapClient() {
       <p role="status" className="mb-3 text-sm text-slate-600">
         {summary}
       </p>
-      <MapView shapes={shapes} viewKey={routeKey || "live"} />
+      {!messengerId && people.size ? (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {[...people].map(([id, name]) => (
+            <button key={id} type="button" onClick={() => show(id, today())} className={CHIP}>
+              Ver el día de {name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className={cn("grid gap-4", messengerId && points?.length && "xl:grid-cols-[1fr_340px]")}>
+        <div>
+          <MapView shapes={shapes} viewKey={routeKey || "live"} focus={focus} />
+          {messengerId && points && points.length > 1 ? (
+            <label className="mt-3 block text-xs font-semibold text-slate-600">
+              Repasar el día {pickedPoint ? `· ${pointLabel(pickedPoint)}` : ""}
+              <input
+                type="range"
+                min={0}
+                max={points.length - 1}
+                value={picked ?? points.length - 1}
+                aria-valuetext={time(points[picked ?? points.length - 1].capturedAt)}
+                onChange={(event) => setPicked(Number(event.target.value))}
+                className="mt-2 w-full accent-[#0f2544]"
+              />
+            </label>
+          ) : null}
+        </div>
+        {messengerId && current && points?.length ? (
+          <Timeline entries={timeline} deliveries={current.deliveries} onPick={pickTime} />
+        ) : null}
+      </div>
     </Panel>
   );
 }
