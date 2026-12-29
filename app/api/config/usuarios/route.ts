@@ -14,6 +14,7 @@ const createSchema = z.object({
   password: z.string().min(6).max(120),
   role: z.nativeEnum(UserRole),
   active: z.boolean().default(true),
+  messengerId: z.string().cuid().nullish(),
 });
 
 const updateSchema = z
@@ -24,6 +25,7 @@ const updateSchema = z
     password: z.string().min(6).max(120).optional(),
     role: z.nativeEnum(UserRole).optional(),
     active: z.boolean().optional(),
+    messengerId: z.string().cuid().nullable().optional(),
   })
   .refine(
     (value) =>
@@ -31,7 +33,8 @@ const updateSchema = z
       value.email !== undefined ||
       value.password !== undefined ||
       value.role !== undefined ||
-      value.active !== undefined,
+      value.active !== undefined ||
+      value.messengerId !== undefined,
     "Debe indicar al menos un cambio",
   );
 
@@ -43,7 +46,22 @@ const userSelect = {
   active: true,
   createdAt: true,
   updatedAt: true,
+  messenger: { select: { id: true, nombre: true } },
 } satisfies Prisma.UserSelect;
+
+function knownPrismaError(error: unknown) {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return null;
+  if (error.code === "P2002") {
+    const message = String(error.meta?.target ?? "").includes("messengerId")
+      ? "Ese mensajero ya esta vinculado a otro usuario"
+      : "El correo ya existe";
+    return NextResponse.json({ error: message }, { status: 409 });
+  }
+  if (error.code === "P2003") {
+    return NextResponse.json({ error: "Mensajero no encontrado" }, { status: 400 });
+  }
+  return null;
+}
 
 export async function GET(request: NextRequest) {
   const auth = await requireApiSession(["ADMIN"]);
@@ -90,6 +108,7 @@ export async function POST(request: Request) {
           passwordHash: await hash(parsed.data.password, 10),
           role: parsed.data.role,
           active: parsed.data.active,
+          messengerId: parsed.data.role === UserRole.MENSAJERO ? parsed.data.messengerId : null,
         },
         select: userSelect,
       });
@@ -106,6 +125,7 @@ export async function POST(request: Request) {
             email: user.email,
             role: user.role,
             active: user.active,
+            messenger: user.messenger,
           },
           request,
         },
@@ -116,9 +136,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ user: created }, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ error: "El correo ya existe" }, { status: 409 });
-    }
+    const known = knownPrismaError(error);
+    if (known) return known;
     throw error;
   }
 }
@@ -161,11 +180,13 @@ export async function PATCH(request: Request) {
           if (activeAdmins <= 1) throw new Error("LAST_ADMIN");
         }
 
-        const data: Prisma.UserUpdateInput = {};
+        const data: Prisma.UserUncheckedUpdateInput = {};
         if (parsed.data.name !== undefined) data.name = parsed.data.name;
         if (parsed.data.email !== undefined) data.email = parsed.data.email.toLowerCase();
         if (parsed.data.role !== undefined) data.role = parsed.data.role;
         if (parsed.data.active !== undefined) data.active = parsed.data.active;
+        if ((parsed.data.role ?? existing.role) !== UserRole.MENSAJERO) data.messengerId = null;
+        else if (parsed.data.messengerId !== undefined) data.messengerId = parsed.data.messengerId;
         if (parsed.data.password !== undefined) {
           data.passwordHash = await hash(parsed.data.password, 10);
         }
@@ -188,12 +209,14 @@ export async function PATCH(request: Request) {
                 email: existing.email,
                 role: existing.role,
                 active: existing.active,
+                messenger: existing.messenger,
               },
               after: {
                 name: user.name,
                 email: user.email,
                 role: user.role,
                 active: user.active,
+                messenger: user.messenger,
               },
               passwordChanged: parsed.data.password !== undefined,
             },
@@ -208,9 +231,8 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ user: updated });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ error: "El correo ya existe" }, { status: 409 });
-    }
+    const known = knownPrismaError(error);
+    if (known) return known;
     if (error instanceof Error) {
       const messages: Record<string, [string, number]> = {
         USER_NOT_FOUND: ["Usuario no encontrado", 404],
@@ -218,8 +240,8 @@ export async function PATCH(request: Request) {
         SELF_DEMOTION: ["No puedes quitarte tu propio rol de administrador", 400],
         LAST_ADMIN: ["Debe permanecer al menos un administrador activo", 409],
       };
-      const known = messages[error.message];
-      if (known) return NextResponse.json({ error: known[0] }, { status: known[1] });
+      const message = messages[error.message];
+      if (message) return NextResponse.json({ error: message[0] }, { status: message[1] });
     }
     throw error;
   }

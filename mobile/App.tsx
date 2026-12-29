@@ -680,7 +680,7 @@ export default function App() {
           ) : null}
           <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" keyboardType="email-address" />
           <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry />
-          <TextInput style={styles.input} value={messengerId} onChangeText={setMessengerId} placeholder="Messenger ID si aplica" autoCapitalize="none" />
+          <TextInput style={styles.input} value={messengerId} onChangeText={setMessengerId} placeholder="Messenger ID (solo admin/operador)" autoCapitalize="none" />
           <Pressable style={styles.primaryBtn} onPress={() => void login()} disabled={loading}>
             {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Entrar</Text>}
           </Pressable>

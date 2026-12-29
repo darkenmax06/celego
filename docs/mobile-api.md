@@ -9,10 +9,13 @@ Body JSON:
 ```json
 {
   "email": "mensajero@celego.local",
-  "password": "Secreto123",
-  "messengerId": "cuid-del-mensajero"
+  "password": "Secreto123"
 }
 ```
+
+Un usuario `MENSAJERO` entra siempre como su mensajero vinculado (Configuracion >
+Usuarios). `messengerId` es opcional y solo lo usan `ADMIN`/`OPERADOR`. Responde
+`403` si el usuario no tiene mensajero vinculado o es `FIJO_SIN_ENTREGAS`.
 
 Respuesta:
 
@@ -46,7 +49,7 @@ Header:
 
 `Authorization: Bearer <token>`
 
-Para `MENSAJERO`, el `messengerId` viene del token y debe coincidir con el
+Para `MENSAJERO`, el `messengerId` viene del usuario vinculado y debe coincidir con el
 dispositivo activo. Devuelve solo tarjetas abiertas asignadas al mensajero por
 `Card.currentMessengerId`.
 
@@ -77,7 +80,7 @@ Header:
 
 `Authorization: Bearer <token>`
 
-Para `MENSAJERO`, el `messengerId` viene del token.
+Para `MENSAJERO`, el `messengerId` viene del usuario vinculado.
 Para `ADMIN/OPERADOR`, se puede usar query opcional `messengerId`.
 
 ## 5) Subir evidencia fotografica legacy

@@ -109,5 +109,14 @@ describe("PATCH /api/mensajeros profile data", () => {
     const data = firstCallArg(prisma.messenger.update).data as Record<string, unknown>;
     expect(data.telefono).toBeUndefined();
     expect(data.provinciaTrabajo).toBeUndefined();
+    expect(data.tipo).toBeUndefined();
+  });
+
+  it("sets and clears the messenger type, and rejects an unknown one", async () => {
+    await PATCH(json("PATCH", { id: ID, nombre: "Pedro", tipo: "POR_ENTREGAS", rates: [] }));
+    expect(prisma.__row("messenger", ID)).toMatchObject({ tipo: "POR_ENTREGAS" });
+    await PATCH(json("PATCH", { id: ID, nombre: "Pedro", tipo: null, rates: [] }));
+    expect(prisma.__row("messenger", ID)).toMatchObject({ tipo: null });
+    expect((await PATCH(json("PATCH", { id: ID, nombre: "Pedro", tipo: "OTRO", rates: [] })))?.status).toBe(400);
   });
 });

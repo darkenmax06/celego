@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { MessengerServiceType, Prisma } from "@prisma/client";
+import { MessengerServiceType, MessengerType, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { requireApiSession } from "@/lib/api-session";
 import { buildListEnvelope, compile } from "@/lib/list-query";
@@ -25,6 +25,7 @@ const createSchema = z.object({
   telefono: optionalText,
   zonaPrincipal: optionalText,
   provinciaTrabajo: optionalText,
+  tipo: z.nativeEnum(MessengerType).nullish(),
   rates: z.array(rateSchema).default([]),
 });
 
@@ -111,6 +112,7 @@ export async function POST(request: Request) {
       telefono: parsed.data.telefono,
       zonaPrincipal: parsed.data.zonaPrincipal,
       provinciaTrabajo: parsed.data.provinciaTrabajo,
+      tipo: parsed.data.tipo,
       serviceRates: {
         create: parsed.data.rates,
       },
@@ -141,6 +143,7 @@ export async function PATCH(request: Request) {
       telefono: parsed.data.telefono,
       zonaPrincipal: parsed.data.zonaPrincipal,
       provinciaTrabajo: parsed.data.provinciaTrabajo,
+      tipo: parsed.data.tipo,
     },
   });
 

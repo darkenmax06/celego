@@ -44,7 +44,7 @@ En la pantalla de login:
 - `Base URL`: URL de tu backend CELEGO.
 - `Relay URL`: URL del relay de evidencias cifradas.
 - `Email` / `Password`: usuario activo en CELEGO.
-- `Messenger ID`: obligatorio cuando el usuario tiene rol `MENSAJERO`.
+- `Messenger ID`: solo para `ADMIN`/`OPERADOR`. Un usuario `MENSAJERO` usa el mensajero vinculado en Configuracion > Usuarios.
 
 Notas:
 

@@ -275,6 +275,10 @@ async function main() {
         provinciaTrabajo: "Punta Cana",
       }),
     ]);
+  await prisma.user.update({
+    where: { id: messengerUser.id },
+    data: { messengerId: metroMessenger.id },
+  });
 
   const routeCards = [];
   for (let index = 1; index <= 45; index += 1) {

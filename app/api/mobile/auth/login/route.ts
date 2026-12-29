@@ -4,6 +4,7 @@ import { UserRole } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createMobileToken } from "@/lib/mobile-auth";
+import { messengerAppDenial } from "@/lib/mobile-session";
 import { tryWriteAuditEvent } from "@/lib/audit";
 
 const loginSchema = z.object({
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
   const email = parsed.data.email.trim().toLowerCase();
   const user = await prisma.user.findUnique({
     where: { email },
+    include: { messenger: { select: { id: true, activo: true, tipo: true } } },
   });
   if (!user || !user.active) {
     await tryWriteAuditEvent({
@@ -67,22 +69,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Rol no habilitado para app mobile" }, { status: 403 });
   }
 
-  const messengerId: string | null = parsed.data.messengerId ?? null;
+  // Only ADMIN/OPERADOR may choose a messenger; a MENSAJERO is its linked one.
+  let messengerId: string | null = parsed.data.messengerId ?? null;
   if (user.role === UserRole.MENSAJERO) {
-    if (!messengerId) {
-      return NextResponse.json(
-        { error: "Para rol MENSAJERO debes enviar messengerId" },
-        { status: 400 },
-      );
+    const denial = messengerAppDenial(user.messenger);
+    if (denial) {
+      await tryWriteAuditEvent({
+        entity: "AUTH_MOBILE",
+        entityId: user.id,
+        action: "LOGIN",
+        result: "FAILURE",
+        actorEmail: email,
+        targetUserId: user.id,
+        details: { reason: denial.error },
+        request,
+      });
+      return NextResponse.json({ error: denial.error }, { status: denial.status });
     }
-
-    const messenger = await prisma.messenger.findUnique({
-      where: { id: messengerId },
-      select: { id: true, activo: true },
-    });
-    if (!messenger || !messenger.activo) {
-      return NextResponse.json({ error: "Mensajero no valido o inactivo" }, { status: 400 });
-    }
+    messengerId = user.messenger?.id ?? null;
   }
 
   const token = createMobileToken({

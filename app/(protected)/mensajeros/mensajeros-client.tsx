@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MessengerServiceType } from "@prisma/client";
+import { MessengerServiceType, type MessengerType } from "@prisma/client";
 import { formatCurrencyDOP, toCents } from "@/lib/money";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
@@ -19,6 +19,7 @@ type Messenger = {
   telefono: string | null;
   zonaPrincipal: string | null;
   provinciaTrabajo: string | null;
+  tipo: MessengerType | null;
   activo: boolean;
   serviceRates: Array<{
     id: string;
@@ -26,6 +27,25 @@ type Messenger = {
     amountCents: number;
   }>;
 };
+
+const TYPE_LABEL: Record<MessengerType, string> = {
+  FIJO_SIN_ENTREGAS: "Fijo sin entregas",
+  FIJO_CON_ENTREGAS: "Fijo con entregas",
+  POR_ENTREGAS: "Por entregas",
+};
+
+function MessengerTypeOptions() {
+  return (
+    <>
+      <option value="">Sin clasificar</option>
+      {Object.entries(TYPE_LABEL).map(([value, label]) => (
+        <option key={value} value={value}>
+          {label}
+        </option>
+      ))}
+    </>
+  );
+}
 
 type DailyRecord = {
   id: string;
@@ -481,6 +501,9 @@ export default function MensajerosClient({ canDelete = false }: { canDelete?: bo
                     <p className="font-display text-base font-bold text-slate-900">{messenger.nombre}</p>
                     <p className="text-xs text-slate-500">{messenger.telefono ?? "-"}</p>
                     <p className="text-xs text-slate-500">{messenger.provinciaTrabajo ?? "Sin provincia asignada"}</p>
+                    <p className={`text-xs font-semibold ${messenger.tipo ? "text-slate-600" : "text-amber-700"}`}>
+                      {messenger.tipo ? TYPE_LABEL[messenger.tipo] : "Sin clasificar"}
+                    </p>
                   </div>
                   <button
                     onClick={() => setSelectedMessengerId(messenger.id)}
@@ -778,6 +801,7 @@ function NewMessengerModal({
   const [telefono, setTelefono] = useState("");
   const [zona, setZona] = useState("Metro");
   const [provinciaTrabajo, setProvinciaTrabajo] = useState("");
+  const [tipo, setTipo] = useState<MessengerType | "">("");
   const [rates, setRates] = useState<Counts>({ NORMAL: 0, REMOTA: 0, RECOGIDA: 0, MANDADO: 0 });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -800,6 +824,7 @@ function NewMessengerModal({
         telefono: telefono || undefined,
         zonaPrincipal: zona,
         provinciaTrabajo: provinciaTrabajo || undefined,
+        tipo: tipo || null,
         rates: SERVICE_ORDER.map((service) => ({
           serviceType: service,
           amountCents: toCents(rates[service]),
@@ -858,6 +883,16 @@ function NewMessengerModal({
               </option>
             ))}
           </select>
+          <label className="block text-xs text-slate-600">
+            Tipo de mensajero
+            <select
+              value={tipo}
+              onChange={(event) => setTipo(event.target.value as MessengerType | "")}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900"
+            >
+              <MessengerTypeOptions />
+            </select>
+          </label>
 
           <div className="grid grid-cols-2 gap-2">
             {SERVICE_ORDER.map((service) => (
@@ -917,6 +952,7 @@ function MessengerModal({
   const [telefono, setTelefono] = useState(messenger.telefono ?? "");
   const [zona, setZona] = useState(messenger.zonaPrincipal ?? "Metro");
   const [provinciaTrabajo, setProvinciaTrabajo] = useState(messenger.provinciaTrabajo ?? "");
+  const [tipo, setTipo] = useState<MessengerType | "">(messenger.tipo ?? "");
   const [rates, setRates] = useState(() => {
     const map = rateMap(messenger.serviceRates);
     return {
@@ -974,6 +1010,7 @@ function MessengerModal({
         telefono: telefono.trim(),
         zonaPrincipal: zona,
         provinciaTrabajo,
+        tipo: tipo || null,
         rates: SERVICE_ORDER.map((service) => ({
           serviceType: service,
           amountCents: toCents(rates[service]),
@@ -997,7 +1034,7 @@ function MessengerModal({
   async function copyMessengerId() {
     if (await copyTextToClipboard(messenger.id)) {
       setCopiedMessengerId(true);
-      setFeedback("Messenger ID copiado. Pegalo en Expo Go para iniciar sesion.");
+      setFeedback("Messenger ID copiado");
     } else {
       setFeedback("No se pudo copiar automaticamente. Selecciona el ID y copialo manualmente.", "error");
     }
@@ -1127,7 +1164,7 @@ function MessengerModal({
                       Messenger ID para la app movil
                     </p>
                     <p className="mt-1 text-sm text-slate-600">
-                      Usalo en Expo Go junto al usuario del mensajero para vincular login, dispositivo y ruta segura.
+                      Solo para pruebas de administradores y operadores. El mensajero entra con su usuario vinculado en Configuracion &gt; Usuarios.
                     </p>
                   </div>
                   <button
@@ -1193,6 +1230,16 @@ function MessengerModal({
                           {province}
                         </option>
                       ))}
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-600">
+                    Tipo de mensajero
+                    <select
+                      value={tipo}
+                      onChange={(event) => setTipo(event.target.value as MessengerType | "")}
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
+                    >
+                      <MessengerTypeOptions />
                     </select>
                   </label>
                 </div>

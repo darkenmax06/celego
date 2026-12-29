@@ -20,6 +20,7 @@ type UserRow = {
   email: string;
   role: UserRole;
   active: boolean;
+  messenger: { id: string; nombre: string } | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -111,6 +112,7 @@ export function UserManagement() {
     email: string;
     role: UserRole;
     active: boolean;
+    messengerId: string | null;
     password?: string;
   }) {
     const response = await fetch("/api/config/usuarios", {
@@ -236,7 +238,13 @@ export function UserManagement() {
                       <p className="font-semibold text-slate-900">{user.name}</p>
                       <p className="text-xs text-slate-500">{user.email}</p>
                     </td>
-                    <td className="py-3 pr-3">{roleLabel(user.role)}</td>
+                    <td className="py-3 pr-3">{roleLabel(user.role)}
+                      {user.role === "MENSAJERO" ? (
+                        <span className={`block text-xs ${user.messenger ? "text-slate-500" : "text-amber-700"}`}>
+                          {user.messenger?.nombre ?? "Sin mensajero vinculado"}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="py-3 pr-3">
                       <span
                         className={`rounded-md px-2 py-1 text-xs font-semibold ${
@@ -353,6 +361,7 @@ function UserEditor({
     email: string;
     role: UserRole;
     active: boolean;
+    messengerId: string | null;
     password?: string;
   }) => Promise<boolean>;
   onPassword?: () => void;
@@ -362,8 +371,22 @@ function UserEditor({
   const [email, setEmail] = useState(user?.email ?? "");
   const [role, setRole] = useState<UserRole>(user?.role ?? "OPERADOR");
   const [active, setActive] = useState(user?.active ?? true);
+  const [messengerId, setMessengerId] = useState(user?.messenger?.id ?? "");
+  const [messengers, setMessengers] = useState<Array<{ id: string; nombre: string }>>([]);
+  // An archived messenger stays selectable while it is the saved one.
+  const linked = user?.messenger;
+  const messengerOptions =
+    linked && !messengers.some((item) => item.id === linked.id) ? [linked, ...messengers] : messengers;
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (role !== "MENSAJERO") return;
+    void fetch("/api/mensajeros?onlyActive=1", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error())))
+      .then((json) => setMessengers(json.messengers))
+      .catch(() => toast.error("No se pudieron cargar los mensajeros"));
+  }, [role]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -374,6 +397,7 @@ function UserEditor({
       email,
       role,
       active,
+      messengerId: messengerId || null,
       ...(mode === "create" ? { password } : {}),
     });
     setSaving(false);
@@ -462,6 +486,22 @@ function UserEditor({
               ))}
             </select>
           </Field>
+          {role === "MENSAJERO" ? (
+            <Field label="Mensajero vinculado">
+              <select
+                value={messengerId}
+                onChange={(event) => setMessengerId(event.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5"
+              >
+                <option value="">Sin vincular (no podrá entrar a la app)</option>
+                {messengerOptions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.nombre}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
           {mode === "create" ? (
             <Field label="Contraseña inicial">
               <input

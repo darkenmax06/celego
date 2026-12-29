@@ -17,8 +17,14 @@ import { requireMobileSession } from "@/lib/mobile-session";
 const prisma = prismaImport as unknown as TransactionalPrismaMock;
 const MESSENGER = "cmessenger0001";
 
-function session(role: "MENSAJERO" | "ADMIN" | "OPERADOR", messengerId: string | null) {
-  prisma.__seed("user", { id: "u1", email: "u@x.com", name: "U", role, active: true });
+type Linked = { id: string; activo: boolean; tipo: string | null } | null;
+
+function session(
+  role: "MENSAJERO" | "ADMIN" | "OPERADOR",
+  messengerId: string | null,
+  messenger: Linked = null,
+) {
+  prisma.__seed("user", { id: "u1", email: "u@x.com", name: "U", role, active: true, messenger });
   vi.mocked(verifyMobileToken).mockReturnValue({
     uid: "u1",
     role,
@@ -35,21 +41,29 @@ beforeEach(() => prisma.__reset());
 
 describe("requireMobileSession messenger recheck (R5.7)", () => {
   it("rejects a MENSAJERO whose messenger is archived, then accepts after restore", async () => {
-    prisma.__seed("messenger", { id: MESSENGER, activo: false });
-    const rejected = await session("MENSAJERO", MESSENGER);
+    const rejected = await session("MENSAJERO", MESSENGER, { id: MESSENGER, activo: false, tipo: null });
     expect("error" in rejected).toBe(true);
     if ("error" in rejected && rejected.error) {
       expect(rejected.error.status).toBe(401);
       expect(await readJson(rejected.error)).toEqual({ error: "Mensajero archivado" });
     }
 
-    prisma.__seed("messenger", { id: MESSENGER, activo: true });
-    expect("session" in (await session("MENSAJERO", MESSENGER))).toBe(true);
+    expect("session" in (await session("MENSAJERO", MESSENGER, { id: MESSENGER, activo: true, tipo: null }))).toBe(true);
   });
 
-  it("rejects a MENSAJERO whose messenger row is missing", async () => {
+  it("rejects a MENSAJERO without a linked messenger, whatever the token carries", async () => {
     const result = await session("MENSAJERO", MESSENGER);
-    expect("error" in result && result.error?.status).toBe(401);
+    expect("error" in result && result.error?.status).toBe(403);
+  });
+
+  it("uses the linked messenger instead of the one in the token", async () => {
+    const result = await session("MENSAJERO", MESSENGER, { id: "own", activo: true, tipo: "POR_ENTREGAS" });
+    expect("session" in result && result.session?.user.messengerId).toBe("own");
+  });
+
+  it("rejects a messenger that does not make deliveries", async () => {
+    const result = await session("MENSAJERO", MESSENGER, { id: MESSENGER, activo: true, tipo: "FIJO_SIN_ENTREGAS" });
+    expect("error" in result && result.error?.status).toBe(403);
   });
 
   it.each(["ADMIN", "OPERADOR"] as const)(
@@ -59,9 +73,4 @@ describe("requireMobileSession messenger recheck (R5.7)", () => {
       expect("session" in (await session(role, MESSENGER))).toBe(true);
     },
   );
-
-  it("does not look up a messenger when the MENSAJERO token carries none", async () => {
-    expect("session" in (await session("MENSAJERO", null))).toBe(true);
-    expect(prisma.messenger.findUnique).not.toHaveBeenCalled();
-  });
 });

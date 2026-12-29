@@ -102,6 +102,13 @@ enum MessengerServiceType {
   MANDADO
 }
 
+/// Decides who carries the company MDM and who may use the delivery app.
+enum MessengerType {
+  FIJO_SIN_ENTREGAS
+  FIJO_CON_ENTREGAS
+  POR_ENTREGAS
+}
+
 enum SLAExtensionType {
   CEDULA
   REFERENCIA
@@ -194,6 +201,9 @@ model User {
   passwordHash              String
   role                      UserRole                   @default(OPERADOR)
   active                    Boolean                    @default(true)
+  /// Messenger this MENSAJERO user signs in as. Null for every other role.
+  messengerId               String?                    @unique
+  messenger                 Messenger?                 @relation(fields: [messengerId], references: [id], onDelete: SetNull)
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
   cardStatusLogs            CardStatusLog[]
@@ -424,6 +434,9 @@ model Messenger {
   telefono          String?
   zonaPrincipal     String?
   provinciaTrabajo  String?
+  /// Null: not classified yet.
+  tipo              MessengerType?
+  user              User?
   activo            Boolean                    @default(true)
   createdAt         DateTime                   @default(now())
   updatedAt         DateTime                   @updatedAt

@@ -122,8 +122,21 @@ export async function POST(request: NextRequest) {
 
   const existingDevice = await prisma.mobileDevice.findUnique({
     where: { deviceId: parsed.data.deviceId },
-    select: { status: true },
+    select: { status: true, messengerId: true },
   });
+  // Only an admin may hand a phone over; a messenger can claim just an unassigned, pending one.
+  if (
+    role === UserRole.MENSAJERO &&
+    existingDevice &&
+    existingDevice.messengerId !== messengerId &&
+    (existingDevice.messengerId || existingDevice.status !== MobileDeviceStatus.PENDING)
+  ) {
+    return NextResponse.json(
+      { error: "Dispositivo asignado a otro mensajero. Contacta al administrador." },
+      { status: 403 },
+    );
+  }
+
   const nextStatus = resolveMobileDeviceRegistrationStatus({
     role,
     requestedStatus: parsed.data.status,
