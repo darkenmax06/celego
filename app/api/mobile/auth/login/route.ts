@@ -4,6 +4,7 @@ import { UserRole } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createMobileToken } from "@/lib/mobile-auth";
+import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "@/lib/login-throttle";
 import { messengerAppDenial } from "@/lib/mobile-session";
 import { tryWriteAuditEvent } from "@/lib/audit";
 
@@ -28,11 +29,15 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
+  if (isLoginBlocked(request, email)) {
+    return NextResponse.json({ error: "Demasiados intentos. Espera 15 minutos." }, { status: 429 });
+  }
   const user = await prisma.user.findUnique({
     where: { email },
     include: { messenger: { select: { id: true, activo: true, tipo: true } } },
   });
   if (!user || !user.active) {
+    recordLoginFailure(request, email);
     await tryWriteAuditEvent({
       entity: "AUTH_MOBILE",
       entityId: user?.id ?? "unknown",
@@ -48,6 +53,7 @@ export async function POST(request: Request) {
 
   const isValid = await compare(parsed.data.password, user.passwordHash);
   if (!isValid) {
+    recordLoginFailure(request, email);
     await tryWriteAuditEvent({
       entity: "AUTH_MOBILE",
       entityId: user.id,
@@ -60,6 +66,8 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ error: "Credenciales invalidas" }, { status: 401 });
   }
+
+  clearLoginFailures(request, email);
 
   if (
     user.role !== UserRole.MENSAJERO &&
