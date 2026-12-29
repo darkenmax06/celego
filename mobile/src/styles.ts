@@ -1,0 +1,26 @@
+import { StyleSheet } from "react-native";
+
+export const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#102033" },
+  content: { padding: 14, gap: 12, paddingBottom: 28 },
+  topBar: { paddingHorizontal: 16, paddingTop: 36, paddingBottom: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  title: { color: "#fff", fontSize: 22, fontWeight: "800", flexShrink: 1 },
+  status: { color: "#cfe1ef", fontSize: 13, lineHeight: 19 },
+  card: { backgroundColor: "#f7f1e6", borderRadius: 16, padding: 14, gap: 8 },
+  name: { color: "#12304b", fontSize: 16, fontWeight: "800" },
+  muted: { color: "#4b5763", fontSize: 13, lineHeight: 18 },
+  error: { color: "#9a3412", fontSize: 13, lineHeight: 18 },
+  input: { backgroundColor: "#fffaf2", borderRadius: 12, borderWidth: 1, borderColor: "#e0d2bf", paddingHorizontal: 12, paddingVertical: 11, color: "#17212b", fontSize: 15 },
+  row: { flexDirection: "row", gap: 10 },
+  scanBtn: { backgroundColor: "#19785f", borderRadius: 16, paddingVertical: 20, alignItems: "center" },
+  scanText: { color: "#fff", fontSize: 19, fontWeight: "800" },
+  primaryBtn: { flex: 1, backgroundColor: "#19785f", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: "center" },
+  secondaryBtn: { flex: 1, backgroundColor: "#45596a", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 14, alignItems: "center" },
+  outlineBtn: { borderWidth: 1, borderColor: "#c9d8e3", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  btnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+  disabled: { opacity: 0.5 },
+  camera: { flex: 1, backgroundColor: "#000" },
+  cameraPanel: { backgroundColor: "#102033", paddingHorizontal: 16, paddingTop: 36, paddingBottom: 28, gap: 12 },
+  cameraTitle: { color: "#fff", fontSize: 18, fontWeight: "800" },
+  cameraText: { color: "#d6e5ef", fontSize: 14, lineHeight: 20 },
+});

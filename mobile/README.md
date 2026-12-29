@@ -1,63 +1,42 @@
-# Celego Mobile (Mensajeros)
+# Celego Entregas (app de los mensajeros)
 
-Aplicacion Expo para mensajeros:
+App para los mensajeros que entregan: fijos con entregas y por entregas. Se
+reparte solo como APK.
 
-- Login contra `POST /api/mobile/auth/login`
-- Sincronizacion de tarjetas asignadas en `GET /api/mobile/assignments`
-- Captura de evidencia cifrada por tarjeta asignada
+## Flujo
 
-## Requisitos
+1. El mensajero entra con su correo y contraseña. Su usuario debe tener un
+   mensajero vinculado en **Configuración > Usuarios**.
+2. La oficina activa el teléfono en **Flota > App de entregas**.
+3. Las tarjetas asignadas llegan solas: al abrir la app y cada minuto mientras
+   está abierta. No hay avisos con la app cerrada.
+4. **Escanear acuse** lee el código de barras (Code 39 con el número de la
+   tarjeta) y abre la cámara para dos fotos: acuse firmado y cédula. Si el código
+   no se lee, se busca por nombre o por los últimos 4 y se toca **Entregar**.
+5. La entrega se guarda en el teléfono con el lugar y la hora, y se envía cuando
+   hay conexión. Las fotos se borran del teléfono al llegar a Celego.
+6. En Celego, la tarjeta queda como acuse recibido y muestra la pestaña
+   **Entrega**.
 
-- Node.js 20+
-- Expo CLI (`npx expo`)
-- Backend CELEGO corriendo y accesible desde el telefono/emulador
+El teléfono no recibe el número de la tarjeta: solo un hash con sal y los
+últimos 4. El código escaneado se compara y se descarta.
 
-## Ejecutar
+## Compilar el APK
+
+Necesita Node 20 o superior, JDK 17 y el SDK de Android. En Windows, copia esta
+carpeta a una ruta corta (por ejemplo `C:\ce`): la compilación falla con rutas
+largas.
 
 ```bash
-cd mobile
 npm install
-npm start
+export EXPO_PUBLIC_API_URL=https://direccion-publica-de-celego
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease
 ```
 
-## Generar APK (recomendado)
+El APK queda en `android/app/build/outputs/apk/release/`. Para un Celego de
+prueba sin HTTPS agrega `CELEGO_ALLOW_HTTP=1`; desde el emulador, la PC es
+`http://10.0.2.2:3800`.
 
-Desde la carpeta `mobile`:
-
-```bash
-npx eas-cli login
-npx eas-cli build --platform android --profile preview
-```
-
-Al terminar, Expo te entrega un link para descargar el archivo `.apk`.
-
-Opcional para instalar directo por USB:
-
-```bash
-npx eas-cli build:run --platform android
-```
-
-## Datos de conexion
-
-En la pantalla de login:
-
-- `Base URL`: URL de tu backend CELEGO.
-- `Relay URL`: URL del relay de evidencias cifradas.
-- `Email` / `Password`: usuario activo en CELEGO.
-- `Messenger ID`: solo para `ADMIN`/`OPERADOR`. Un usuario `MENSAJERO` usa el mensajero vinculado en Configuracion > Usuarios.
-
-Notas:
-
-- Android emulador: usa `http://10.0.2.2:3800` para Core y `http://10.0.2.2:3900` para Relay.
-- Expo Go en telefono fisico: usa la IP LAN de tu computadora, por ejemplo `http://192.168.1.20:3800` para Core y `http://192.168.1.20:3900` para Relay.
-- En desarrollo, la app intenta detectar automaticamente la IP de Expo/Metro y ofrece el boton `Usar IP de esta PC`.
-- Para confirmar conectividad desde el telefono, abre `http://IP-DE-TU-PC:3800/api/health` en el navegador del telefono. Debe responder `{"ok":true,"service":"celego"}`.
-
-## Evidencias
-
-La app usa una cartera offline automatica:
-
-- Al iniciar sesion o sincronizar, descarga tarjetas abiertas asignadas al mensajero.
-- No descarga TC ni cedula completa.
-- Valida cedula localmente con `salt + hash + last4`.
-- Las fotos se cifran antes de salir del telefono y se suben via relay/core.
+**Antes de repartirla:** el proyecto generado firma con una clave de prueba
+pública. Hace falta una clave propia con respaldo.
