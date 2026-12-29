@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Celego MDM</string>
+    <string name="default_url" translatable="false">https://</string>
+    <string name="managed">Este teléfono es propiedad de la empresa y está administrado por ella. La empresa controla las aplicaciones y la configuración, y recibe la ubicación del teléfono durante el horario laboral.</string>
+    <string name="not_owner">Este teléfono todavía no está preparado para ser administrado.</string>
+    <string name="enroll_intro">Teléfono preparado. Escriba la dirección de Celego y el código de enrolamiento.</string>
+    <string name="server_url">Dirección de Celego</string>
+    <string name="enroll_code">Código de enrolamiento</string>
+    <string name="enroll">Enrolar</string>
+    <string name="enrolled">Teléfono enrolado.</string>
+    <string name="bad_code">El código no es válido o ya venció.</string>
+    <string name="sync_now">Sincronizar</string>
+    <string name="synced">Sincronizado con la empresa.</string>
+    <string name="working">Conectando…</string>
+    <string name="no_connection">No se pudo completar. Revise la conexión e intente de nuevo.</string>
+    <string name="last_sync">Última conexión con la empresa: %s</string>
+    <string name="set_screen_lock">Configurar bloqueo de pantalla (obligatorio)</string>
+    <string name="kiosk_empty">No hay aplicaciones disponibles. Contacte a la empresa.</string>
+    <string name="kiosk_notice">Teléfono de la empresa. Reporta su ubicación en horario laboral.</string>
+    <string name="channel">Administración del teléfono</string>
+    <string name="tracking_on">Reportando ubicación a la empresa</string>
+    <string name="tracking_off">Fuera de horario: la ubicación no se reporta</string>
+</resources>

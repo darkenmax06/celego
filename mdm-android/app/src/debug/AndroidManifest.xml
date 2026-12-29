@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- testOnly lets adb remove the device owner if the app itself breaks. -->
+    <application android:testOnly="true"
+        android:networkSecurityConfig="@xml/debug_network"/>
+</manifest>

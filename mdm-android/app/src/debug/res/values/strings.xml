@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The development machine as seen from the emulator. -->
+    <string name="default_url" translatable="false">http://10.0.2.2:3800</string>
+</resources>

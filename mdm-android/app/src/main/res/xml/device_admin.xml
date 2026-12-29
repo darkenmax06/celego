@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device-admin>
+    <uses-policies>
+        <!-- Needed by the remote "Lock screen" and "Erase phone" commands. -->
+        <force-lock/>
+        <wipe-data/>
+    </uses-policies>
+</device-admin>

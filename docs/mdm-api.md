@@ -1,7 +1,7 @@
 # MDM API
 
 Server side of the company phones carried by fixed messengers. The Android app
-that applies the policy is phase 3; until it exists, nothing is enforced on a phone.
+that applies the policy is in `mdm-android/`.
 
 ## Who uses what
 
