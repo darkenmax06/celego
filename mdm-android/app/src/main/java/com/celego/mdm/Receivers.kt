@@ -42,6 +42,7 @@ class CommandReceiver : BroadcastReceiver() {
                 intent.getStringExtra("url") ?: return "error: missing url",
                 intent.getStringExtra("code") ?: return "error: missing code",
             )
+            "server" -> celego.setServer(intent.getStringExtra("url") ?: return "error: missing url")
             "sync" -> if (celego.isEnrolled) celego.sync() else return "error: not enrolled"
             else -> return "error: unknown cmd"
         }

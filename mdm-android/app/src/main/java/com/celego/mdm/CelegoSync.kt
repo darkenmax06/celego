@@ -35,6 +35,12 @@ class CelegoSync(private val context: Context) {
         TrackingService.start(context)
     }
 
+    /** Moves an enrolled phone to another address of the same Celego. */
+    fun setServer(url: String) = synchronized(LOCK) {
+        check(isEnrolled) { "not enrolled" }
+        prefs.edit().putString(KEY_URL, url.trim().trimEnd('/')).commit()
+    }
+
     /** Sends state and waiting positions, then applies the policy that comes back. */
     fun sync(): Unit = synchronized(LOCK) {
         if (!isEnrolled || !policy.isOwner) return
