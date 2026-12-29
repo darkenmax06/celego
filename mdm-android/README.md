@@ -5,7 +5,8 @@ Aplica lo que se define en **Flota > Teléfonos gestionados** y reporta la
 ubicación en el horario de rastreo. El contrato con el servidor está en
 [docs/mdm-api.md](../docs/mdm-api.md).
 
-**Estado: piloto.** Probada solo en un emulador con Android 14.
+**Estado: piloto.** Probada en un emulador con Android 14 y en un moto e22i con
+Android 12.
 
 ## Probar en el emulador
 
@@ -73,8 +74,11 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 
 ## Límites conocidos
 
-- Falta probar en teléfonos reales, sobre todo el borrado remoto y el ahorro de
-  batería de cada marca.
+- Falta probar otras marcas, el borrado remoto y un día completo con el ahorro de
+  batería.
+- En Android 12 o anterior, el panel que se desliza desde arriba permite apagar los
+  datos móviles aunque estén restringidos. Por eso la app lo desactiva en esas
+  versiones, y con él las notificaciones.
 - Play Store no se puede bloquear. Una app instalada que no esté permitida se
   bloquea a los pocos segundos.
 - Nada impide sacar el SIM ni que se agote la batería.

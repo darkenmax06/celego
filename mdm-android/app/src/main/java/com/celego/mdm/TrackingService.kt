@@ -11,6 +11,7 @@ import android.content.Intent
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -99,11 +100,22 @@ class TrackingService : Service() {
                     listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
                 }
             providers.filter { it in manager.allProviders }.forEach { provider ->
-                runCatching { manager.requestLocationUpdates(provider, interval / 2, 0f, listener, Looper.getMainLooper()) }
+                runCatching { request(provider, interval / 2) }
                     .onFailure { Log.w(PolicyController.TAG, "no location from $provider", it) }
             }
         }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification())
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun request(provider: String, interval: Long) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Without a quality the fused provider saves power and is off by hundreds of meters.
+            val request = LocationRequest.Builder(interval).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+            manager.requestLocationUpdates(provider, request, mainExecutor, listener)
+        } else {
+            manager.requestLocationUpdates(provider, interval, 0f, listener, Looper.getMainLooper())
+        }
     }
 
     /** Two providers report the same place: keep about one point per interval. */

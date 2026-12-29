@@ -67,6 +67,7 @@ class PolicyController(private val context: Context) {
             optional("private DNS") { dpm.setGlobalPrivateDnsModeOpportunistic(admin) }
         }
         optional("screen lock") { requireScreenLock(true) }
+        optional("status bar") { setQuickPanelBlocked(true) }
         setKiosk(policy)
     }
 
@@ -154,6 +155,14 @@ class PolicyController(private val context: Context) {
         }
     }
 
+    /**
+     * Before Android 13 the quick settings have a mobile data switch that ignores
+     * DISALLOW_CONFIG_MOBILE_NETWORKS. The only way to close it also hides notifications.
+     */
+    private fun setQuickPanelBlocked(on: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) dpm.setStatusBarDisabled(admin, on)
+    }
+
     fun lockNow() = dpm.lockNow()
 
     @Suppress("DEPRECATION") // wipeData is the only option before Android 14.
@@ -168,6 +177,7 @@ class PolicyController(private val context: Context) {
         hideOnly(emptySet())
         suspend(openableApps().keys, false)
         optional("screen lock") { requireScreenLock(false) }
+        optional("status bar") { setQuickPanelBlocked(false) }
         if (isKioskHomeEnabled()) {
             dpm.setLockTaskPackages(admin, emptyArray())
             dpm.clearPackagePersistentPreferredActivities(admin, context.packageName)
