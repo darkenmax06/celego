@@ -14,6 +14,8 @@ const RELATIONS = {
   payrollPeriods: "payrollPeriod",
   payrollLocks: "payrollPeriodLock",
   payrollPendingChanges: "payrollPendingChange",
+  mdmDevices: "mdmDevice",
+  positions: "messengerPosition",
 } as const;
 
 // Relations that must NOT block: their models are never counted by the guard.

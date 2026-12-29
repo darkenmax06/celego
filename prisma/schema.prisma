@@ -109,6 +109,18 @@ enum MessengerType {
   POR_ENTREGAS
 }
 
+enum MdmDeviceStatus {
+  DRAFT
+  MANAGED
+  RELEASING
+  RELEASED
+}
+
+enum MdmCommand {
+  LOCK
+  WIPE
+}
+
 enum SLAExtensionType {
   CEDULA
   REFERENCIA
@@ -459,6 +471,80 @@ model Messenger {
   secureEvidences   SecureEvidence[]
   mobileIncidents   MobileIncident[]
   mobileSyncJobs    MobileSyncJob[]
+  mdmDevices        MdmDevice[]
+  positions         MessengerPosition[]
+}
+
+/// Company phone controlled by the MDM app. Separate from MobileDevice, which is
+/// the delivery app: a FIJO_SIN_ENTREGAS messenger only has this one.
+model MdmDevice {
+  id              String              @id @default(cuid())
+  label           String?
+  status          MdmDeviceStatus     @default(DRAFT)
+  messengerId     String
+  messenger       Messenger           @relation(fields: [messengerId], references: [id], onDelete: Restrict)
+  /// Positions captured before this belong to the previous messenger.
+  assignedAt      DateTime            @default(now())
+  enrollCodeHash  String?             @unique
+  enrollExpiresAt DateTime?
+  tokenHash       String?             @unique
+  // Policy chosen in the panel.
+  kioskEnabled    Boolean             @default(false)
+  restrictApps    Boolean             @default(false)
+  allowedApps     String[]            @default([])
+  allowDebugging  Boolean             @default(false)
+  allowAccounts   Boolean             @default(false)
+  pendingCommand  MdmCommand?
+  // Last state reported by the phone.
+  modelName       String?
+  osVersion       String?
+  appVersion      String?
+  lastSyncAt      DateTime?
+  policyActive    Boolean             @default(false)
+  kioskActive     Boolean             @default(false)
+  locationOn      Boolean             @default(false)
+  mobileDataOn    Boolean             @default(false)
+  screenLockOn    Boolean             @default(false)
+  battery         Int?
+  /// [{ package, label }]
+  installedApps   Json?
+  blockedApps     String[]            @default([])
+  positions       MessengerPosition[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([messengerId, status])
+}
+
+model MessengerPosition {
+  id          BigInt    @id @default(autoincrement())
+  messengerId String
+  messenger   Messenger @relation(fields: [messengerId], references: [id], onDelete: Restrict)
+  mdmDeviceId String
+  mdmDevice   MdmDevice @relation(fields: [mdmDeviceId], references: [id], onDelete: Restrict)
+  latitude    Float
+  longitude   Float
+  accuracy    Float?
+  speed       Float?
+  heading     Float?
+  battery     Int?
+  capturedAt  DateTime
+  receivedAt  DateTime  @default(now())
+
+  /// The phone resends a batch when it misses the answer.
+  @@unique([mdmDeviceId, capturedAt])
+  @@index([messengerId, capturedAt])
+  @@index([capturedAt])
+}
+
+/// Singleton: when phones may report their location (Santo Domingo time).
+model MdmConfig {
+  id               String   @id @default("default")
+  workStartMinutes Int      @default(480)
+  workEndMinutes   Int      @default(1080)
+  /// 0 = Sunday.
+  workDays         Int[]    @default([1, 2, 3, 4, 5, 6])
+  updatedAt        DateTime @updatedAt
 }
 
 model DebitConsolidationRun {

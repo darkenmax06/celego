@@ -1,8 +1,8 @@
-import FlotaClient from "./flota-client";
+import FlotaTabs from "./flota-tabs";
 import { requireRole } from "@/lib/server-auth";
 
 export default async function FlotaPage() {
   await requireRole(["ADMIN"]);
 
-  return <FlotaClient />;
+  return <FlotaTabs />;
 }

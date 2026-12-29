@@ -363,7 +363,8 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "MENSAJERO"]);
+  // Messengers report deliveries through /api/mobile/rutas/pruebas, which checks route ownership.
+  const auth = await requireApiSession(["ADMIN", "OPERADOR"]);
   if ("error" in auth) return auth.error;
 
   const parsed = patchSchema.safeParse(await request.json());

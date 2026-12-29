@@ -15,6 +15,8 @@ const HISTORY_LABELS: Record<string, { one: string; many: string }> = {
   payrollPeriods: { one: "periodo de corte propio", many: "periodos de corte propios" },
   payrollLocks: { one: "bloqueo de periodo", many: "bloqueos de periodo" },
   payrollPendingChanges: { one: "cambio de entregas pendiente", many: "cambios de entregas pendientes" },
+  mdmDevices: { one: "telefono gestionado", many: "telefonos gestionados" },
+  positions: { one: "ubicacion registrada", many: "ubicaciones registradas" },
 };
 
 /** `{ routes: 27, dailyRecords: 33 }` -> "27 rutas y 33 registros diarios". Empty when nothing is counted. */

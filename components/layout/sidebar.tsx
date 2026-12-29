@@ -44,7 +44,7 @@ const NAV_ITEMS: Array<{
   { module: "rastreo_masivo", label: "Rastreo masivo", href: "/rastreo-masivo", icon: Search },
   { module: "sla_vencidas", label: "Vencimientos", href: "/sla-vencidas", icon: TimerOff },
   { module: "rutas", label: "Rutas", href: "/rutas", icon: Route },
-  { module: "flota", label: "Flota", href: "/flota", icon: Smartphone, hidden: true },
+  { module: "flota", label: "Flota", href: "/flota", icon: Smartphone },
   { module: "piloto_movil", label: "Piloto movil", href: "/piloto-movil", icon: ShieldCheck, hidden: true },
   { module: "operativo", label: "Operativo", href: "/operativo", icon: Phone, section: "Llamadas" },
   // Calls overhaul: "Llamadas" group (ADMIN/OPERADOR via the `operativo` ACL).

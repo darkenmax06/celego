@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { MobileDeviceStatus } from "@prisma/client";
-import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 
@@ -146,19 +145,18 @@ export default function FlotaClient() {
 
   return (
     <div>
-      <PageHeader
-        title="Flota móvil"
-        subtitle="Aprobación y control de dispositivos que pueden descargar rutas, cifrar evidencias y sincronizar contra Celego local."
-        actions={
-          <button
-            type="button"
-            onClick={() => void loadFleet()}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
-          >
-            Refrescar
-          </button>
-        }
-      />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">
+          Dispositivos que pueden descargar rutas, cifrar evidencias y sincronizar con Celego.
+        </p>
+        <button
+          type="button"
+          onClick={() => void loadFleet()}
+          className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+        >
+          Refrescar
+        </button>
+      </div>
 
       <section className="mb-5 grid gap-3 md:grid-cols-4">
         {STATUS_ORDER.map((item) => (

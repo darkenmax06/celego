@@ -149,6 +149,8 @@ async function countHistory(tx: Prisma.TransactionClient, messengerId: string): 
     "payrollPeriods",
     "payrollLocks",
     "payrollPendingChanges",
+    "mdmDevices",
+    "positions",
   ] as const;
   const values = await Promise.all([
     tx.route.count({ where }),
@@ -164,6 +166,8 @@ async function countHistory(tx: Prisma.TransactionClient, messengerId: string): 
     tx.payrollPeriodLock.count({ where }),
     // No FK: a pending change would silently outlive the messenger.
     tx.payrollPendingChange.count({ where }),
+    tx.mdmDevice.count({ where }),
+    tx.messengerPosition.count({ where }),
   ]);
   const entries = names.map((name, index) => [name, values[index]] as const);
   return Object.fromEntries(entries.filter(([, count]) => count > 0));

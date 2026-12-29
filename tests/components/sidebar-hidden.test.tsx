@@ -8,7 +8,7 @@ vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
 import { Sidebar } from "@/components/layout/sidebar";
 
 describe("Sidebar", () => {
-  it("hides Flota and Piloto movil even when allowed", () => {
+  it("shows Flota but hides Piloto movil even when allowed", () => {
     render(
       <Sidebar
         allowedModules={["dashboard", "flota", "piloto_movil", "operativo"] as never}
@@ -18,7 +18,7 @@ describe("Sidebar", () => {
     );
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
     expect(screen.getByText("Operativo")).toBeInTheDocument();
-    expect(screen.queryByText("Flota")).not.toBeInTheDocument();
+    expect(screen.getByText("Flota")).toBeInTheDocument();
     expect(screen.queryByText("Piloto movil")).not.toBeInTheDocument();
   });
 
