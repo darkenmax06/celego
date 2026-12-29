@@ -16,6 +16,7 @@ const RELATIONS = {
   payrollPendingChanges: "payrollPendingChange",
   mdmDevices: "mdmDevice",
   positions: "messengerPosition",
+  deliveryProofs: "deliveryProof",
 } as const;
 
 // Relations that must NOT block: their models are never counted by the guard.

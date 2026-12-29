@@ -25,3 +25,5 @@ docs/excels/*
 *.xlsx
 *.png
 mdm-android
+storage/delivery-proofs
+storage/messenger-reports

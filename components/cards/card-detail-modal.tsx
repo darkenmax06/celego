@@ -5,6 +5,7 @@ import { CardStatus } from "@prisma/client";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { notificationFailureMessage, notifyInBrowser } from "@/lib/browser-notifications";
 import { SLA_CLOSED_STATUSES } from "@/lib/list-query/descriptors/sla-vencidas";
+import { CardDeliveryTab, type DeliveryProof } from "@/components/cards/card-detail/card-delivery-tab";
 import { CardInfoTab, cardTypeLabel } from "@/components/cards/card-detail/card-info-tab";
 import type { OperativoMetadata } from "@/components/cards/card-detail/contact-management";
 import {
@@ -85,6 +86,7 @@ type CardDetail = {
     createdAt: string;
     user: { name: string } | null;
   }>;
+  deliveryProofs?: DeliveryProof[];
   activeUrgentCase: {
     id: string;
     level: number;
@@ -182,7 +184,7 @@ function formatUrgentClock(value: string | null | undefined) {
 }
 
 export function CardDetailModal({ cardId, onClose, onUpdated }: Props) {
-  const [tab, setTab] = useState<"info" | "bitacora" | "status" | "reassignment">("info");
+  const [tab, setTab] = useState<"info" | "bitacora" | "status" | "reassignment" | "entrega">("info");
   const [loading, setLoading] = useState(true);
   const [card, setCard] = useState<CardDetail | null>(null);
   const [motivos, setMotivos] = useState<ReturnReason[]>([]);
@@ -667,6 +669,9 @@ export function CardDetailModal({ cardId, onClose, onUpdated }: Props) {
           <TabButton active={tab === "info"} onClick={() => setTab("info")} label="Informacion" />
           <TabButton active={tab === "bitacora"} onClick={() => setTab("bitacora")} label="Bitacora" />
           <TabButton active={tab === "status"} onClick={() => setTab("status")} label="Cambiar Status" />
+          {card.deliveryProofs?.length ? (
+            <TabButton active={tab === "entrega"} onClick={() => setTab("entrega")} label="Entrega" />
+          ) : null}
           {canReassign && canManageReassignment ? (
             <TabButton
               active={tab === "reassignment"}
@@ -688,6 +693,8 @@ export function CardDetailModal({ cardId, onClose, onUpdated }: Props) {
               onOpenContactWizard={() => setShowContactWizard(true)}
             />
           ) : null}
+
+          {tab === "entrega" ? <CardDeliveryTab cardId={card.id} proofs={card.deliveryProofs ?? []} /> : null}
 
           {tab === "bitacora" ? (
             <div className="space-y-2">

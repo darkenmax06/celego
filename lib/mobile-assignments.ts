@@ -1,5 +1,6 @@
-import { CardStatus } from "@prisma/client";
+import { type CardProductType, CardStatus } from "@prisma/client";
 import { type MobileAssignmentCard } from "@/packages/contracts/src";
+import { getCardIdentifier } from "./card-identifier";
 import { createCedulaVerificationToken } from "./mobile-route-package";
 
 type RouteItemForAssignment = {
@@ -16,6 +17,9 @@ type RouteItemForAssignment = {
 
 export type CardForMobileAssignment = {
   id: string;
+  productType: CardProductType;
+  tc: string;
+  requestNumber: string | null;
   externalReference: string | null;
   status: CardStatus;
   provincia: string;
@@ -59,6 +63,7 @@ export function serializeMobileAssignmentCard(
     reference: normalizeOptionalText(card.externalReference),
     status: card.status as MobileAssignmentCard["status"],
     cedulaVerification: createCedulaVerificationToken(card.customer.cedula),
+    scanVerification: createCedulaVerificationToken(getCardIdentifier(card)),
     updatedAt: card.updatedAt.toISOString(),
   };
 }

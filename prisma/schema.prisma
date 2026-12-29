@@ -324,6 +324,7 @@ model Card {
   bizcochitoItems       BizcochitoItem[]
   debitStatusEvents     DebitStatusEvent[]
   secureEvidences       SecureEvidence[]
+  deliveryProofs        DeliveryProof[]
   importRows            CardImportRow[]
   originQuarantines     DispatchOriginQuarantine[]
   slaExtensionRequests  SLAExtensionRequest[]
@@ -473,6 +474,30 @@ model Messenger {
   mobileSyncJobs    MobileSyncJob[]
   mdmDevices        MdmDevice[]
   positions         MessengerPosition[]
+  deliveryProofs    DeliveryProof[]
+}
+
+/// One delivery reported from the app: two photos, the place and the time.
+model DeliveryProof {
+  /// Created on the phone, so a resent delivery is recognized.
+  id             String        @id
+  cardId         String
+  card           Card          @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  messengerId    String
+  messenger      Messenger     @relation(fields: [messengerId], references: [id], onDelete: Restrict)
+  mobileDeviceId String?
+  mobileDevice   MobileDevice? @relation(fields: [mobileDeviceId], references: [id], onDelete: SetNull)
+  capturedAt     DateTime
+  receivedAt     DateTime      @default(now())
+  latitude       Float?
+  longitude      Float?
+  accuracy       Float?
+  /// Relative to the storage dir. The ID photo is personal data: serve it only to signed-in staff.
+  receiptPath    String
+  idPath         String
+
+  @@index([cardId, capturedAt])
+  @@index([messengerId, capturedAt])
 }
 
 /// Company phone controlled by the MDM app. Separate from MobileDevice, which is
@@ -724,6 +749,7 @@ model MobileDevice {
   secureEvidences        SecureEvidence[]
   mobileIncidents        MobileIncident[]
   mobileSyncJobs         MobileSyncJob[]
+  deliveryProofs         DeliveryProof[]
 
   @@index([messengerId, status])
   @@index([status, updatedAt])

@@ -26,6 +26,8 @@ export const MobileAssignmentCardSchema = z
     reference: z.string().min(1).max(120).optional(),
     status: MobileOpenCardStatusSchema,
     cedulaVerification: CedulaVerificationTokenSchema,
+    /** Matches the number in the receipt barcode without sending it to the phone. */
+    scanVerification: CedulaVerificationTokenSchema,
     updatedAt: z.string().datetime(),
   })
   .strict();

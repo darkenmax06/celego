@@ -70,7 +70,26 @@ Estados excluidos:
 La respuesta incluye datos operativos minimos: `cardId`, `routeId?`,
 `routeItemId?`, nombre, direccion, provincia, zona, referencia, estado y token
 de verificacion de cedula (`salt + hash + last4`). No expone TC ni cedula
-completa.
+completa. `scanVerification` tiene la misma forma y corresponde al numero del
+codigo de barras del acuse: tarjeta en credito, solicitud en debito.
+
+## 3.1) Registrar entrega
+
+`POST /api/mobile/entregas` (multipart, solo `MENSAJERO`)
+
+| Campo | Valor |
+|---|---|
+| `id` | UUID creado en el telefono; reenviar la misma entrega es seguro |
+| `cardId`, `deviceId`, `capturedAt` | Tarjeta, telefono activo y hora |
+| `latitude`, `longitude`, `accuracy` | Opcionales |
+| `receipt`, `idPhoto` | Fotos JPEG del acuse y la cedula, hasta 8 MB cada una |
+
+Marca la tarjeta como `ACUSE_RECIBIDO`, o `ENTREGA_SIN_CONTRATO` si le falta el
+contrato. Si la tarjeta ya no estaba abierta para ese mensajero, guarda las fotos
+sin cambiar el estado y responde `applied: false`.
+
+Las fotos quedan en `storage/delivery-proofs`. **No entran en el respaldo de la
+base de datos:** hay que respaldar esa carpeta.
 
 ## 4) Rutas del mensajero (legacy)
 
@@ -127,7 +146,9 @@ Body JSON:
 Los mensajeros registran dispositivos en estado `PENDING`. Un `ADMIN` u
 `OPERADOR` puede registrar/actualizar un dispositivo con estado `ACTIVE`.
 
-## 7) Registrar manifiesto de evidencia cifrada
+## 7) Registrar manifiesto de evidencia cifrada (legacy)
+
+La app ya no lo usa: envia las entregas directo a Celego (seccion 3.1).
 
 `POST /api/mobile/evidencias/cifradas`
 

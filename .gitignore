@@ -37,6 +37,8 @@ celego-app-temp/
 /tmp/
 mobile/.expo/
 mobile/dist/
+mobile/android/
+mobile/ios/
 mobile/build-log.txt
 .atl/
 
@@ -60,3 +62,4 @@ output/historico-masivas/
 
 # graphify knowledge graph (local, regenerate with: python -m graphify update .)
 graphify-out/
+/storage/delivery-proofs/

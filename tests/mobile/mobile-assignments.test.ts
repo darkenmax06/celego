@@ -19,6 +19,9 @@ const messengerId = "cmqcwm1z5000tqv4h5ijg6bzn";
 function buildCard(overrides: Partial<CardForMobileAssignment> = {}): CardForMobileAssignment {
   return {
     id: "cmqcwm1yu000rqv4hpktmnfca",
+    productType: "CREDITO",
+    tc: "5415000011113983",
+    requestNumber: null,
     externalReference: "REF-OPERATIVA-001",
     status: CardStatus.EN_RUTA,
     provincia: "Santo Domingo",

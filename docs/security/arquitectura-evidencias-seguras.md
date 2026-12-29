@@ -1,5 +1,10 @@
 # Arquitectura de evidencias seguras
 
+> **Reemplazada (diciembre 2026).** La app de entregas envia las fotos por HTTPS
+> directo a Celego, sin VPS Relay. Se publica con Tailscale Funnel, que no
+> descifra el trafico, y solo las rutas de las apps; el panel nunca se publica.
+> Ver `docs/mobile-api.md`, seccion 3.1. Lo que sigue describe el diseno anterior.
+
 ## Objetivo
 
 El flujo de evidencias debe proteger la foto de cedula y el acuse desde la

@@ -17,6 +17,7 @@ const HISTORY_LABELS: Record<string, { one: string; many: string }> = {
   payrollPendingChanges: { one: "cambio de entregas pendiente", many: "cambios de entregas pendientes" },
   mdmDevices: { one: "telefono gestionado", many: "telefonos gestionados" },
   positions: { one: "ubicacion registrada", many: "ubicaciones registradas" },
+  deliveryProofs: { one: "entrega con fotos", many: "entregas con fotos" },
 };
 
 /** `{ routes: 27, dailyRecords: 33 }` -> "27 rutas y 33 registros diarios". Empty when nothing is counted. */

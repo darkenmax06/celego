@@ -48,6 +48,9 @@ function mockSession() {
 function buildCard(status = CardStatus.EN_RUTA) {
   return {
     id: "cmqcwm1yu000rqv4hpktmnfca",
+    productType: "CREDITO",
+    tc: "5415000011113983",
+    requestNumber: null,
     externalReference: "REF-OPERATIVA-001",
     status,
     provincia: "Santo Domingo",
@@ -93,7 +96,8 @@ describe("GET /api/mobile/assignments", () => {
     });
     expect(serialized).not.toContain("001-1234567-8");
     expect(serialized).not.toContain("00112345678");
-    expect(serialized).not.toContain("tc");
+    expect(serialized).not.toContain('"tc"');
+    expect(serialized).not.toContain("5415000011113983");
     expect(mockPrisma.card.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {

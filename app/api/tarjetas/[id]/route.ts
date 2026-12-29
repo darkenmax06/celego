@@ -37,6 +37,17 @@ export async function GET(
         orderBy: { createdAt: "desc" },
         take: 120,
       },
+      deliveryProofs: {
+        select: {
+          id: true,
+          capturedAt: true,
+          latitude: true,
+          longitude: true,
+          accuracy: true,
+          messenger: { select: { nombre: true } },
+        },
+        orderBy: { capturedAt: "desc" },
+      },
       urgentCases: {
         where: { resolvedAt: null },
         orderBy: [{ level: "desc" }, { importedAt: "desc" }],
@@ -89,6 +100,8 @@ export async function GET(
   return NextResponse.json({
     card: {
       ...card,
+      // Same roles that may open the photos.
+      deliveryProofs: auth.session.user.role === "FACTURACION" ? [] : card.deliveryProofs,
       logs: enrichedLogs,
       activeUrgentCase: card.urgentCases[0] ?? null,
     },
