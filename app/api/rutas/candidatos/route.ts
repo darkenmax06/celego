@@ -136,7 +136,7 @@ async function findCandidates(filters: z.infer<typeof candidateSchema>) {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR"]);
   if ("error" in auth) return auth.error;
   const parsed = parseQuery(request);
   if (!parsed.success) return NextResponse.json({ error: "Filtros invalidos" }, { status: 400 });

@@ -26,7 +26,7 @@ async function svgToJpeg(svg: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR"]);
   if ("error" in auth) return auth.error;
 
   const cardId = request.nextUrl.searchParams.get("cardId");

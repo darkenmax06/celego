@@ -17,14 +17,14 @@ import {
  * edit/delete (accepted proposal decision, unchanged from the original).
  *
  * Hardening over the original route:
- *  - GET widened to ADMIN/OPERADOR/FACTURACION/MENSAJERO, matching
+ *  - GET widened to ADMIN/OPERADOR/FACTURACION, matching
  *    `GET /api/tarjetas` (the "Grupo" facet must be readable by every role
  *    that can view the tarjetas list).
  *  - `cardIds` defaults to `[]` (was `.min(1)`) and is capped at 500.
  *  - A duplicate group name now returns 409 instead of an unhandled 500.
  */
 export async function GET() {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION"]);
   if ("error" in auth) return auth.error;
 
   const groups = await prisma.cardGroup.findMany({

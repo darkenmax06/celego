@@ -6,7 +6,7 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION"]);
   if ("error" in auth) return auth.error;
 
   const { id } = await params;

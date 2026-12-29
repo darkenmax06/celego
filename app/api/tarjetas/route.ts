@@ -58,7 +58,7 @@ const createSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION"]);
   if ("error" in auth) return auth.error;
 
   // Task 10.1: the whole filter/pagination surface now comes from the shared

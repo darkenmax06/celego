@@ -121,7 +121,7 @@ async function generateLotNumber(fechaEnvio: Date) {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION"]);
   if ("error" in auth) return auth.error;
 
   // `status` keeps its free-string + "ALL" sentinel semantics and `date` stays a
@@ -365,7 +365,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR"]);
   if ("error" in auth) return auth.error;
 
   const parsed = patchSchema.safeParse(await request.json());

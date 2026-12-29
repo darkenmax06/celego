@@ -32,7 +32,7 @@ function failure(error: unknown) {
 
 /** Periods that apply to a messenger (general plus its own), with its lock state and queued changes. */
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession([...ROLES, "MENSAJERO"]);
+  const auth = await requireApiSession([...ROLES]);
   if ("error" in auth) return auth.error;
 
   const messengerId = request.nextUrl.searchParams.get("messengerId");

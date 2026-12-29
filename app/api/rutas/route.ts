@@ -108,7 +108,7 @@ async function flushTransitionObservations(
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR"]);
   if ("error" in auth) return auth.error;
 
   // `date` stays a SINGLE param expanded to [start, start + 1 day) and
@@ -363,7 +363,6 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  // Messengers report deliveries through /api/mobile/rutas/pruebas, which checks route ownership.
   const auth = await requireApiSession(["ADMIN", "OPERADOR"]);
   if ("error" in auth) return auth.error;
 

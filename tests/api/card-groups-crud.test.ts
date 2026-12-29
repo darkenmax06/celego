@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *   - "returns groups ordered by updatedAt desc with member counts"
  *     -> "GET returns groups ordered by updatedAt desc with member counts"
  *   - "denies a role outside ADMIN/OPERADOR" (GET)
- *     -> GET role matrix: ADMIN/OPERADOR/FACTURACION/MENSAJERO all admitted
+ *     -> GET role matrix: ADMIN/OPERADOR/FACTURACION admitted
  *        (widened per spec — GET must match `/api/tarjetas`)
  *   - "creates a group with members"
  *     -> "POST creates a group with members, 201"
@@ -173,7 +173,7 @@ describe("GET /api/card-groups", () => {
     expect(body.groups[0]._count.members).toBe(1);
   });
 
-  it.each(["ADMIN", "OPERADOR", "FACTURACION", "MENSAJERO"])(
+  it.each(["ADMIN", "OPERADOR", "FACTURACION"])(
     "admits role %s (widened GET, matches /api/tarjetas)",
     async (role) => {
       setRole(role);

@@ -9,7 +9,7 @@ export type ResourceSecurityConfig = {
 
 export const RESOURCE_SECURITY: Readonly<Record<string, ResourceSecurityConfig>> = {
   tarjetas: {
-    allowedRoles: ["ADMIN", "OPERADOR", "FACTURACION", "MENSAJERO"],
+    allowedRoles: ["ADMIN", "OPERADOR", "FACTURACION"],
     prismaDelegate: "card",
     allowedFields: ["status", "provincia", "zona", "dispatchOrigin", "urgent", "isRemote", "productType"],
   },

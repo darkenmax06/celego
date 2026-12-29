@@ -84,7 +84,7 @@ describe("POST /api/tarjetas/off-filter-count", () => {
     expect(response.status).toBe(400);
   });
 
-  it.each(["ADMIN", "OPERADOR", "FACTURACION", "MENSAJERO"])(
+  it.each(["ADMIN", "OPERADOR", "FACTURACION"])(
     "admits role %s (matches GET /api/tarjetas)",
     async (role) => {
       currentRole = role;

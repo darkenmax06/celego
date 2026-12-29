@@ -46,7 +46,7 @@ function parseEndDate(raw: string): Date | null {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION", "MENSAJERO"]);
+  const auth = await requireApiSession(["ADMIN", "OPERADOR", "FACTURACION"]);
   if ("error" in auth) return auth.error;
 
   const messengerId = request.nextUrl.searchParams.get("messengerId");

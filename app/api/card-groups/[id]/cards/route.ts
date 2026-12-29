@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
  *  - It answers with the full list row (product type, messenger, urgent case,
  *    group ids, ...). The scan table renders seven fields; shipping the rest
  *    for up to 500 rows is pure waste.
- *  - It is readable by ADMIN/OPERADOR/FACTURACION/MENSAJERO. This screen and
+ *  - It is readable by ADMIN/OPERADOR/FACTURACION. This screen and
  *    `POST /api/tarjetas/lote/estado` are both ADMIN/OPERADOR, and a loader
  *    that exists only to stage a bulk mutation is gated with the stricter one.
  *
