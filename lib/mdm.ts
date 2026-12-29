@@ -31,6 +31,14 @@ export function isMdmMessengerType(tipo: MessengerType | null) {
   return tipo === "FIJO_SIN_ENTREGAS" || tipo === "FIJO_CON_ENTREGAS";
 }
 
+/** The instants a calendar day (YYYY-MM-DD) starts and ends in Santo Domingo, or null. */
+export function localDayRange(day: string) {
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
+  // Date.parse rolls some impossible dates over.
+  if (Number.isNaN(start) || !new Date(start).toISOString().startsWith(day)) return null;
+  return { gte: new Date(start + UTC_OFFSET_MS), lt: new Date(start + UTC_OFFSET_MS + DAY_MS) };
+}
+
 export function isWithinWorkHours(config: WorkHours, when: Date) {
   const local = new Date(when.getTime() - UTC_OFFSET_MS);
   const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();

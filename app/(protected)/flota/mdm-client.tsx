@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 
 type Option = { id: string; nombre: string };
 type InstalledApp = { package: string; label: string };
-type Device = {
+export type MdmPosition = { capturedAt: string; latitude: number; longitude: number; accuracy: number | null };
+export type MdmDeviceRow = {
   id: string;
   label: string | null;
   status: MdmDeviceStatus;
@@ -27,7 +28,7 @@ type Device = {
   osVersion: string | null;
   appVersion: string | null;
   lastSyncAt: string | null;
-  lastPositionAt: string | null;
+  lastPosition: MdmPosition | null;
   policyActive: boolean;
   kioskActive: boolean;
   locationOn: boolean;
@@ -39,7 +40,7 @@ type Device = {
   problem: string | null;
 };
 type Config = { workStartMinutes: number; workEndMinutes: number; workDays: number[] };
-type Payload = { devices: Device[]; messengers: Option[]; config: Config };
+export type MdmPayload = { devices: MdmDeviceRow[]; messengers: Option[]; config: Config };
 type Action = "NEW_CODE" | "LOCK" | "WIPE" | "CANCEL_COMMAND" | "RELEASE" | "CANCEL_RELEASE" | "MARK_RELEASED";
 
 const URL_DEVICES = "/api/admin/mdm-devices";
@@ -100,7 +101,7 @@ async function send(url: string, method: "POST" | "PATCH", body: object) {
 }
 
 export default function MdmClient() {
-  const [data, setData] = useState<Payload | null>(null);
+  const [data, setData] = useState<MdmPayload | null>(null);
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -184,7 +185,7 @@ export default function MdmClient() {
                     {formatDateTime(device.lastSyncAt)}
                     {device.battery !== null ? <p className="text-xs text-slate-500">Batería {device.battery}%</p> : null}
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{formatDateTime(device.lastPositionAt)}</td>
+                  <td className="px-4 py-3 text-slate-600">{formatDateTime(device.lastPosition?.capturedAt ?? null)}</td>
                   <td className="px-4 py-3 text-slate-600">
                     <p>Kiosko: {device.kioskEnabled ? "sí" : "no"}</p>
                     <p>Apps: {device.restrictApps || device.kioskEnabled ? "solo permitidas" : "sin límite"}</p>
@@ -334,7 +335,7 @@ function DeviceModal({
   onClose,
   onChanged,
 }: {
-  device: Device;
+  device: MdmDeviceRow;
   messengers: Option[];
   onClose: () => void;
   onChanged: () => Promise<void>;

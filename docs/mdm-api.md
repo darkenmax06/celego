@@ -93,3 +93,9 @@ Answer:
 
 `GET | POST | PATCH /api/admin/mdm-devices` and `PATCH /api/admin/mdm-devices/config`.
 Every change is written to the audit log.
+
+`GET /api/admin/mdm-positions?messengerId=<id>&day=YYYY-MM-DD` returns the points
+of one day in Santo Domingo time, oldest first.
+
+The map loads its images from OpenStreetMap, so that service sees which area is
+being viewed. Messenger names and positions are never sent to it.

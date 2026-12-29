@@ -4,6 +4,7 @@ import {
   effectiveApps,
   enrollSchema,
   isWithinWorkHours,
+  localDayRange,
   mdmProblem,
   MDM_DELIVERY_APP,
   syncSchema,
@@ -36,6 +37,14 @@ describe("isWithinWorkHours", () => {
     // Sunday 02:00 UTC is still Saturday 22:00.
     expect(isWithinWorkHours(night, new Date("2026-12-27T02:00:00Z"))).toBe(true);
   });
+});
+
+it("bounds a day in Santo Domingo time", () => {
+  expect(localDayRange("2026-12-29")).toEqual({
+    gte: new Date("2026-12-29T04:00:00Z"),
+    lt: new Date("2026-12-30T04:00:00Z"),
+  });
+  for (const bad of ["", "29/12/2026", "2026-02-31", "2026-13-01"]) expect(localDayRange(bad)).toBeNull();
 });
 
 describe("acceptPositions", () => {

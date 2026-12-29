@@ -4,10 +4,12 @@ import { useState } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
 import FlotaClient from "./flota-client";
+import MapClient from "./map-client";
 import MdmClient from "./mdm-client";
 
 const TABS = [
   { key: "MDM", label: "Teléfonos gestionados" },
+  { key: "MAP", label: "Mapa y rutas" },
   { key: "APP", label: "App de entregas" },
 ] as const;
 
@@ -37,7 +39,7 @@ export default function FlotaTabs() {
           </button>
         ))}
       </div>
-      {tab === "MDM" ? <MdmClient /> : <FlotaClient />}
+      {tab === "MDM" ? <MdmClient /> : tab === "MAP" ? <MapClient /> : <FlotaClient />}
     </div>
   );
 }

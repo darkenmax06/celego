@@ -42,6 +42,7 @@ const deviceSelect = {
   label: true,
   status: true,
   messengerId: true,
+  assignedAt: true,
   messenger: { select: { id: true, nombre: true, activo: true, tipo: true } },
   enrollExpiresAt: true,
   kioskEnabled: true,
@@ -62,7 +63,7 @@ const deviceSelect = {
   battery: true,
   installedApps: true,
   blockedApps: true,
-  positions: { orderBy: { capturedAt: "desc" }, take: 1, select: { capturedAt: true } },
+  positions: { orderBy: { capturedAt: "desc" }, take: 1, select: { capturedAt: true, latitude: true, longitude: true, accuracy: true } },
 } satisfies Prisma.MdmDeviceSelect;
 
 class Refused extends Error {
@@ -116,9 +117,10 @@ export async function GET() {
   ]);
   const now = new Date();
   return NextResponse.json({
-    devices: devices.map(({ positions, ...device }) => ({
+    devices: devices.map(({ positions, assignedAt, ...device }) => ({
       ...device,
-      lastPositionAt: positions[0]?.capturedAt ?? null,
+      // After a reassignment the last point still belongs to the previous messenger.
+      lastPosition: positions[0] && positions[0].capturedAt >= assignedAt ? positions[0] : null,
       problem: mdmProblem(device, config, now),
     })),
     messengers,
