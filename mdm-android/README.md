@@ -43,6 +43,24 @@ rastreo, y hasta en 15 minutos fuera de él. **Sincronizar** los trae al momento
 El aviso "Sin bloqueo de pantalla" desaparece al poner un PIN. Ponlo antes de
 activar el kiosko, porque dentro no se puede entrar a Ajustes.
 
+## Programa para la tienda
+
+`instalador/` tiene un programa de Windows que hace todo lo de la sección siguiente
+con un botón. Para armar la carpeta y su zip en `output/`:
+
+```bash
+node instalador/empaquetar.mjs https://servidor-de-celego [app-mdm.apk] [app-entregas.apk]
+```
+
+La oficina crea el teléfono en **Flota** y le da a la tienda el código, que vence en
+24 horas. La tienda descomprime el zip, abre `Configurar telefono.exe`, conecta el
+teléfono y pega el código. La carpeta no lleva usuarios ni contraseñas. El programa
+no está firmado: Windows puede avisar la primera vez.
+
+Antes de repartirlo, firma las dos apps con una clave propia y guárdala. Un teléfono
+configurado solo acepta actualizaciones con la misma firma; cambiarla obliga a
+restablecerlo.
+
 ## Enrolar un teléfono real
 
 Usa un teléfono que se pueda borrar.

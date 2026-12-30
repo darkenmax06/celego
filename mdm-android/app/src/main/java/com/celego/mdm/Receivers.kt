@@ -38,10 +38,14 @@ class CommandReceiver : BroadcastReceiver() {
             "status" -> return (PolicyController(context).status() +
                 mapOf("enrolled" to celego.isEnrolled.toString(), "last_sync" to Date(celego.lastSync).toString()))
                 .entries.joinToString("\n") { "${it.key}=${it.value}" }
-            "enroll" -> celego.enroll(
-                intent.getStringExtra("url") ?: return "error: missing url",
-                intent.getStringExtra("code") ?: return "error: missing code",
-            )
+            "enroll" -> {
+                celego.enroll(
+                    intent.getStringExtra("url") ?: return "error: missing url",
+                    intent.getStringExtra("code") ?: return "error: missing code",
+                )
+                // USB debugging may be off by now: the screen confirms it to whoever holds the phone.
+                context.startActivity(Intent(context, StatusActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             "server" -> celego.setServer(intent.getStringExtra("url") ?: return "error: missing url")
             "sync" -> if (celego.isEnrolled) celego.sync() else return "error: not enrolled"
             else -> return "error: unknown cmd"
