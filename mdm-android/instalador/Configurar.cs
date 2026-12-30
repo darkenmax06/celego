@@ -22,6 +22,8 @@ class PhoneSetup
 {
     const string Mdm = "com.celego.mdm";
     const string DeliveryApp = "com.celego.mensajeros";
+    /// <summary>MediaTek phones, such as the moto e22i, use it to keep the SIM contacts in an account of their own.</summary>
+    const string SimContacts = "com.mediatek.simprocessor";
     static readonly string Folder = AppDomain.CurrentDomain.BaseDirectory;
 
     readonly string onlySerial;
@@ -76,6 +78,27 @@ class PhoneSetup
     {
         var match = Regex.Match(Phone("shell dumpsys device_policy"), @"Device Owner:\s*admin=ComponentInfo\{([^/]+)/");
         return match.Success ? match.Groups[1].Value : null;
+    }
+
+    /// <summary>Android refuses while the phone has any account, even the SIM one that nobody added.</summary>
+    string Activate()
+    {
+        const string command = "shell dpm set-device-owner " + Mdm + "/.AdminReceiver";
+        var result = Phone(command, 60);
+        var accounts = Accounts();
+        if (Owner() == Mdm || accounts.Count == 0 || !accounts.All(type => type.EndsWith(".ontim"))) return result;
+        Phone("shell pm disable-user --user 0 " + SimContacts);
+        try
+        {
+            // Android takes a few seconds to stop counting its account.
+            for (int i = 0; i < 6 && Owner() != Mdm; i++)
+            {
+                System.Threading.Thread.Sleep(2000);
+                result = Phone(command, 60);
+            }
+        }
+        finally { Phone("shell pm enable --user 0 " + SimContacts); }
+        return result;
     }
 
     /// <summary>Types of the accounts on the phone. Only explains a refusal: brands add their own, and apps ask about accounts that do not exist.</summary>
@@ -138,10 +161,10 @@ class PhoneSetup
         if (owner == null)
         {
             log("Activando el control de la empresa...");
-            var result = Phone("shell dpm set-device-owner " + Mdm + "/.AdminReceiver", 60);
+            var result = Activate();
             if (Owner() != Mdm)
-                throw new SetupException("Android no permitió activar el control. Saque el SIM, restablezca el teléfono de fábrica, no agregue cuentas y repita.\n" +
-                    string.Join(", ", Accounts()) + "\n" + result.Split('\n')[0]);
+                throw new SetupException("Android no permitió activar el control. Restablezca el teléfono de fábrica, no agregue ninguna cuenta y repita.\n" +
+                    string.Join(", ", Accounts()) + "\n" + string.Join("\n", result.Split('\n').Take(2)));
         }
         Phone("shell dumpsys deviceidle whitelist +" + Mdm);
         // Without it the app closes the whole notification panel on Android 12 or older.

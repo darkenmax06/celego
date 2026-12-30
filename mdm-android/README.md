@@ -59,7 +59,8 @@ La app de entregas sale por defecto de `output/celego-entregas.apk`, compilada s
 La oficina crea el teléfono en **Flota** y le da a la tienda el código, que vence en
 24 horas. La tienda descomprime el zip, abre `Configurar telefono.exe`, conecta el
 teléfono y pega el código. La carpeta no lleva usuarios ni contraseñas. El programa
-no está firmado: Windows puede avisar la primera vez.
+no está firmado: Windows puede avisar la primera vez, y el Control inteligente de
+aplicaciones puede bloquearlo.
 
 El script firma las dos apps con la clave de Celego, que vive fuera del repositorio
 (`Documentos/Celego firma`, o la carpeta de `CELEGO_FIRMA`). Guarda una copia en otro
