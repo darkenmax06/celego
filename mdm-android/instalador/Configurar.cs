@@ -78,6 +78,13 @@ class PhoneSetup
         return match.Success ? match.Groups[1].Value : null;
     }
 
+    /// <summary>Types of the accounts on the phone. Some brands add their own, for example for the SIM contacts.</summary>
+    List<string> Accounts()
+    {
+        return Regex.Matches(Phone("shell dumpsys account"), @"Account \{name=.*, type=([\w.]+)\}").Cast<Match>()
+            .Select(m => m.Groups[1].Value).Distinct().ToList();
+    }
+
     void Install(string file, string options)
     {
         var result = Phone("install " + options + " \"" + Path.Combine(Folder, "apps", file) + "\"", 180);
@@ -119,8 +126,8 @@ class PhoneSetup
             throw new SetupException("Otra empresa ya administra este teléfono (" + owner + "). Restablézcalo de fábrica.");
         if (owner != null && Send("status").Contains("enrolled=true"))
             throw new SetupException("Este teléfono ya está configurado.");
-        if (owner == null && Regex.IsMatch(Phone("shell dumpsys account"), @"Accounts: [1-9]"))
-            throw new SetupException("El teléfono ya tiene una cuenta (por ejemplo, de Google). Restablézcalo de fábrica y no agregue ninguna cuenta.");
+        if (owner == null && Accounts().Contains("com.google"))
+            throw new SetupException("El teléfono ya tiene una cuenta de Google. Restablézcalo de fábrica y no agregue ninguna cuenta.");
 
         if (deliveries)
         {
@@ -135,7 +142,8 @@ class PhoneSetup
             log("Activando el control de la empresa...");
             var result = Phone("shell dpm set-device-owner " + Mdm + "/.AdminReceiver", 60);
             if (Owner() != Mdm)
-                throw new SetupException("Android no permitió activar el control. Restablezca el teléfono de fábrica, no agregue cuentas y repita.\n" + result.Split('\n')[0]);
+                throw new SetupException("Android no permitió activar el control. Saque el SIM, restablezca el teléfono de fábrica, no agregue cuentas y repita.\n" +
+                    string.Join(", ", Accounts()) + "\n" + result.Split('\n')[0]);
         }
         Phone("shell dumpsys deviceidle whitelist +" + Mdm);
         // Without it the app closes the whole notification panel on Android 12 or older.
