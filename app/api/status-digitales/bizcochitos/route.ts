@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiSession } from "@/lib/api-session";
 import { generateBizcochito } from "@/lib/bizcochito";
-import { bizcochitoZip } from "@/lib/bizcochito-zip";
 import { DIGITAL_DELIVERY_STATUSES } from "@/lib/card-transition";
 import { buildListEnvelope, compile } from "@/lib/list-query";
 import { bizcochitosListQuery } from "@/lib/list-query/descriptors/bizcochitos";
@@ -71,14 +70,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const zip = await bizcochitoZip(result.batch.id);
-  if (!zip) throw new Error("BIZCOCHITO_FILE_MISSING");
-  return new NextResponse(zip.body, {
-    status: 201,
-    headers: {
-      ...zip.headers,
-      "X-Bizcochito-Code": result.batch.code,
-      "X-Bizcochito-Id": result.batch.id,
-    },
-  });
+  // The file is downloaded from `[id]/original`.
+  return NextResponse.json({ id: result.batch.id, code: result.batch.code }, { status: 201 });
 }

@@ -38,6 +38,16 @@ function downloadBlob(blob: Blob, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
+/** The browser saves the zip as it arrives: with photos it may weigh hundreds of MB. */
+function downloadOriginal(batchId: string) {
+  const anchor = document.createElement("a");
+  anchor.href = `/api/status-digitales/bizcochitos/${batchId}/original`;
+  anchor.download = "";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
 function responseFileName(response: Response, fallback: string) {
   const disposition = response.headers.get("content-disposition") ?? "";
   const match = disposition.match(/filename="?([^"]+)"?/i);
@@ -81,29 +91,24 @@ export function BizcochitosPanel() {
     setError("");
     setMessage("");
     const response = await fetch("/api/status-digitales/bizcochitos", { method: "POST" });
-    if (!response.ok) {
-      const json = await response.json().catch(() => null);
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json?.id) {
       setError(json?.error ?? "No se pudo generar el Bizcochito");
       setGenerating(false);
       return;
     }
-    const code = response.headers.get("x-bizcochito-code") ?? "Bizcochito";
-    downloadBlob(
-      await response.blob(),
-      responseFileName(response, `${code}.zip`),
-    );
-    const withPhotos = response.headers.get("x-bizcochito-with-photos") ?? "0";
-    setMessage(`${code} generado y descargado correctamente. Tarjetas con fotos de la app: ${withPhotos}`);
+    downloadOriginal(json.id);
+    setMessage(`${json.code} generado. Si la descarga no empieza, usa "Original e imágenes" en el histórico.`);
     setGenerating(false);
     setPage(1);
     await loadData();
   }
 
-  async function download(batch: Batch, mode: "original" | "regenerar") {
-    setBusyBatch(`${batch.id}:${mode}`);
+  async function downloadCurrent(batch: Batch) {
+    setBusyBatch(batch.id);
     setError("");
     const response = await fetch(
-      `/api/status-digitales/bizcochitos/${batch.id}/${mode}`,
+      `/api/status-digitales/bizcochitos/${batch.id}/regenerar`,
       { cache: "no-store" },
     );
     if (!response.ok) {
@@ -114,12 +119,7 @@ export function BizcochitosPanel() {
     }
     downloadBlob(
       await response.blob(),
-      responseFileName(
-        response,
-        mode === "original"
-          ? `${batch.code}.zip`
-          : `${batch.code}-datos-actuales.xlsx`,
-      ),
+      responseFileName(response, `${batch.code}-datos-actuales.xlsx`),
     );
     setBusyBatch(null);
   }
@@ -206,8 +206,7 @@ export function BizcochitosPanel() {
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
-                        onClick={() => void download(batch, "original")}
-                        disabled={busyBatch !== null}
+                        onClick={() => downloadOriginal(batch.id)}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                       >
                         <Download size={15} />
@@ -215,7 +214,7 @@ export function BizcochitosPanel() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void download(batch, "regenerar")}
+                        onClick={() => void downloadCurrent(batch)}
                         disabled={busyBatch !== null}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                       >

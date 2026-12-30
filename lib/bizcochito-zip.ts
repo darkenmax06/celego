@@ -80,7 +80,6 @@ export async function bizcochitoZip(batchId: string) {
     headers: {
       "Content-Type": "application/zip",
       "Content-Disposition": `attachment; filename="${batch.code}.zip"`,
-      "X-Bizcochito-With-Photos": String(withPhotos),
     },
   };
 }
