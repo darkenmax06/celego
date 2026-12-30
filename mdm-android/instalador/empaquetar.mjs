@@ -1,4 +1,4 @@
-// Compila el programa de la tienda, firma las dos apps y arma su carpeta y su zip en output/.
+// Compila el programa de la tienda, firma las dos apps y arma su zip en output/.
 // La firma (celego.jks y clave.txt) se busca en CELEGO_FIRMA o en Documentos/Celego firma.
 //   node empaquetar.mjs https://servidor [app-mdm.apk] [app-entregas.apk]
 import { execFileSync } from "node:child_process";
@@ -21,7 +21,8 @@ if (!existsSync(join(keys, "celego.jks"))) throw new Error(`No está la firma de
 
 const sdk = process.env.ANDROID_HOME ?? join(homedir(), "Android/Sdk");
 const tools = join(sdk, "platform-tools");
-const target = join(repo, "output", "Celego configurar telefono");
+const target = join(here, "build", "Celego configurar telefono");
+const zip = join(repo, "output", `${basename(target)}.zip`);
 mkdirSync(join(target, "adb"), { recursive: true });
 mkdirSync(join(target, "apps"), { recursive: true });
 execFileSync(join(process.env.WINDIR, "Microsoft.NET/Framework64/v4.0.30319/csc.exe"), [
@@ -39,5 +40,5 @@ sign(mdm, "mdm", "celego-mdm.apk");
 sign(deliveries, "entregas", "celego-entregas.apk");
 writeFileSync(join(target, "servidor.txt"), server);
 // Windows' own tar writes zip files; the one from Git does not.
-execFileSync(join(process.env.WINDIR, "System32/tar.exe"), ["-a", "-c", "-f", `${target}.zip`, "-C", dirname(target), basename(target)]);
-console.log(`Listo: ${target}.zip`);
+execFileSync(join(process.env.WINDIR, "System32/tar.exe"), ["-a", "-c", "-f", zip, "-C", dirname(target), basename(target)]);
+console.log(`Listo: ${zip}`);

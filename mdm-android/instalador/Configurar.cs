@@ -78,10 +78,10 @@ class PhoneSetup
         return match.Success ? match.Groups[1].Value : null;
     }
 
-    /// <summary>Types of the accounts on the phone. Some brands add their own, for example for the SIM contacts.</summary>
+    /// <summary>Types of the accounts on the phone. Only explains a refusal: brands add their own, and apps ask about accounts that do not exist.</summary>
     List<string> Accounts()
     {
-        return Regex.Matches(Phone("shell dumpsys account"), @"Account \{name=.*, type=([\w.]+)\}").Cast<Match>()
+        return Regex.Matches(Phone("shell dumpsys account"), @"^\s*Account \{name=.*, type=([\w.]+)\}", RegexOptions.Multiline).Cast<Match>()
             .Select(m => m.Groups[1].Value).Distinct().ToList();
     }
 
@@ -126,8 +126,6 @@ class PhoneSetup
             throw new SetupException("Otra empresa ya administra este teléfono (" + owner + "). Restablézcalo de fábrica.");
         if (owner != null && Send("status").Contains("enrolled=true"))
             throw new SetupException("Este teléfono ya está configurado.");
-        if (owner == null && Accounts().Contains("com.google"))
-            throw new SetupException("El teléfono ya tiene una cuenta de Google. Restablézcalo de fábrica y no agregue ninguna cuenta.");
 
         if (deliveries)
         {
