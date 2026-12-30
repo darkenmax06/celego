@@ -7,12 +7,38 @@ export type DeliveryProof = {
   messenger: { nombre: string };
 };
 
+export type CardImage = {
+  id: string;
+  fileName: string;
+  isContract: boolean;
+  createdAt: string;
+  uploadedBy: { name: string } | null;
+};
+
 const PHOTOS = [
   ["acuse", "Acuse firmado"],
   ["cedula", "Cédula"],
 ] as const;
 
-export function CardDeliveryTab({ cardId, proofs }: { cardId: string; proofs: DeliveryProof[] }) {
+function Photo({ url, label }: { url: string; label: string }) {
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="block min-w-0">
+      {/* eslint-disable-next-line @next/next/no-img-element -- private image: the optimizer has no session */}
+      <img src={url} alt={label} loading="lazy" className="h-72 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain" />
+      <span className="mt-1 block break-words text-xs text-slate-600">{label}</span>
+    </a>
+  );
+}
+
+export function CardDeliveryTab({
+  cardId,
+  proofs,
+  images,
+}: {
+  cardId: string;
+  proofs: DeliveryProof[];
+  images: CardImage[];
+}) {
   return (
     <div className="space-y-6">
       {proofs.map((proof) => (
@@ -36,19 +62,26 @@ export function CardDeliveryTab({ cardId, proofs }: { cardId: string; proofs: De
             )}
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {PHOTOS.map(([kind, label]) => {
-              const url = `/api/tarjetas/${cardId}/entregas/${proof.id}?foto=${kind}`;
-              return (
-                <a key={kind} href={url} target="_blank" rel="noreferrer" className="block">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- private image: the optimizer has no session */}
-                  <img src={url} alt={label} className="h-72 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain" />
-                  <span className="mt-1 block text-xs text-slate-600">{label}</span>
-                </a>
-              );
-            })}
+            {PHOTOS.map(([kind, label]) => (
+              <Photo key={kind} url={`/api/tarjetas/${cardId}/entregas/${proof.id}?foto=${kind}`} label={label} />
+            ))}
           </div>
         </section>
       ))}
+      {images.length ? (
+        <section>
+          <p className="text-sm font-semibold text-slate-900">Imágenes cargadas por la oficina</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {images.map((image) => (
+              <Photo
+                key={image.id}
+                url={`/api/tarjetas/${cardId}/imagenes/${image.id}`}
+                label={`${image.isContract ? "Contrato · " : ""}${image.fileName} · ${image.uploadedBy?.name ?? "Usuario eliminado"} · ${new Date(image.createdAt).toLocaleString("es-DO")}`}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireApiSession } from "@/lib/api-session";
 import { prisma } from "@/lib/prisma";
 import { applyCardTransition } from "@/lib/card-transition";
-import { peelFileTags } from "@/lib/contract-image";
+import { peelFileTags, splitCardImageName } from "@/lib/contract-image";
 import {
   compareOperationalCardRecency,
   resolveOperationalCardLookup,
@@ -204,6 +204,7 @@ export async function POST(request: Request) {
         isContract: fileTags.isContract || identifierTags.isContract,
         dispatchDateKey: detectDispatchDateKey(item.fileName, item.identifier),
         lookupCandidates: buildLookupCandidates(item.identifier, item.fileName),
+        named: splitCardImageName(fileTags.base),
       };
     })
     .filter((item) => item.fileName && (item.overrideCardId || item.lookupCandidates.length));
@@ -264,7 +265,7 @@ export async function POST(request: Request) {
   const nameLookupValues = Array.from(
     new Set(
       cleanItems
-        .map((item) => item.identifier)
+        .flatMap((item) => [item.identifier, item.named?.name ?? ""])
         .filter((value) => /[A-Za-zÀ-ÿ]/.test(value)),
     ),
   );
@@ -342,6 +343,7 @@ export async function POST(request: Request) {
     | "DIRECT"
     | "MANUAL"
     | "NONE"
+    | "NOMBRE_TERMINAL"
     | "NOMBRE_PRINCIPAL"
     | "NOMBRE_PRINCIPAL_FECHA"
     | "ADICIONAL_NOMBRE_Y_FECHA"
@@ -481,6 +483,21 @@ export async function POST(request: Request) {
     return closedFallback ? { cards: closedFallback, allCards: closedFallback, allClosed: true } : null;
   }
 
+  /** "PETRONILA AQUINO 8986", the format of the app's photos. */
+  function findByNameAndLastDigits({ named }: (typeof batchItems)[number]): ResolvedSelection | null {
+    if (!named) return null;
+    const matches = (cardByCustomerName.get(normalizeLookupValue(named.name)) ?? []).filter((card) =>
+      card.tc.endsWith(named.last4),
+    );
+    if (!matches.length) return null;
+    const open = matches.filter((card) => !NAME_AMBIGUITY_EXCLUDED_STATUSES.has(card.status));
+    const options = open.length ? open : matches;
+    // Two customers, or two cards of one, can share name and last digits: only the operator knows.
+    return new Set(options.map((card) => card.tc)).size === 1
+      ? resolveBucket("TC", options[0].tc, matches, "NOMBRE_TERMINAL")
+      : toResolvedSelection({ kind: "REQUIERE_SELECCION", options }, "NOMBRE_TERMINAL");
+  }
+
   function resolvePrimaryNameWithoutDate(bucket: CardRecord[]): ResolvedSelection {
     const resolutions = Array.from(
       new Set(bucket.map((card) => card.customer.cedula).filter(Boolean)),
@@ -539,6 +556,9 @@ export async function POST(request: Request) {
 
     const directMatch = findDirectCardForItem(item);
     if (directMatch) return directMatch;
+
+    const byLastDigits = findByNameAndLastDigits(item);
+    if (byLastDigits) return byLastDigits;
 
     const nameBucket = resolveNameBucket(item);
     if (!nameBucket) return noCardSelection();

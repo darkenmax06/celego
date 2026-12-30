@@ -48,6 +48,16 @@ export async function GET(
         },
         orderBy: { capturedAt: "desc" },
       },
+      images: {
+        select: {
+          id: true,
+          fileName: true,
+          isContract: true,
+          createdAt: true,
+          uploadedBy: { select: { name: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      },
       urgentCases: {
         where: { resolvedAt: null },
         orderBy: [{ level: "desc" }, { importedAt: "desc" }],
@@ -102,6 +112,7 @@ export async function GET(
       ...card,
       // Same roles that may open the photos.
       deliveryProofs: auth.session.user.role === "FACTURACION" ? [] : card.deliveryProofs,
+      images: auth.session.user.role === "FACTURACION" ? [] : card.images,
       logs: enrichedLogs,
       activeUrgentCase: card.urgentCases[0] ?? null,
     },

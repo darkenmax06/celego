@@ -1,6 +1,6 @@
 "use client";
 
-import { type ChangeEvent, useMemo, useState } from "react";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -72,6 +72,30 @@ function parseImageFileName(fileName: string) {
   return { identifier, hasRemoteTag };
 }
 
+/** Sends each image to its card, a few at a time. Returns the names that could not be saved. */
+async function attachImages(
+  pending: Array<{ file: File; cardId: string }>,
+  onSaved: (fileName: string) => void,
+) {
+  const queue = [...pending];
+  const failed: string[] = [];
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const form = new FormData();
+      form.append("cardId", next.cardId);
+      form.append("fileName", next.file.name);
+      form.append("file", next.file);
+      const saved = await fetch("/api/status-digitales/imagenes", { method: "POST", body: form })
+        .then((response) => response.ok)
+        .catch(() => false);
+      if (saved) onSaved(next.file.name);
+      else failed.push(next.file.name);
+    }
+  };
+  await Promise.all(Array.from({ length: 3 }, worker));
+  return failed;
+}
+
 export default function StatusDigitalesClient() {
   const [activeTab, setActiveTab] = usePersistentState<"PROCESAR" | "BIZCOCHITOS">(
     "status-digitales:tab",
@@ -88,6 +112,17 @@ export default function StatusDigitalesClient() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardTotal, setWizardTotal] = useState(0);
   const [missingContractsModalOpen, setMissingContractsModalOpen] = useState(false);
+  const files = useRef(new Map<string, File>());
+  const savedImages = useRef(new Set<string>());
+  const [attaching, setAttaching] = useState<{ done: number; total: number } | null>(null);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!attaching) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [attaching]);
 
   const notFound = useMemo(() => rows.filter((row) => !row.found).length, [rows]);
   const unresolvedRows = useMemo(
@@ -138,8 +173,11 @@ export default function StatusDigitalesClient() {
   });
 
   function onSelectFiles(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-    const parsed = files
+    const selected = Array.from(event.target.files ?? []);
+    files.current = new Map(selected.map((file) => [file.name, file]));
+    savedImages.current = new Set();
+    setFailedImages([]);
+    const parsed = selected
       .map((file) => {
         const parsedName = parseImageFileName(file.name);
         return {
@@ -157,6 +195,23 @@ export default function StatusDigitalesClient() {
     setManualOverrides({});
     setSkippedFiles(new Set());
     setMessage(parsed.length ? `${parsed.length} imagen(es) listas para procesar` : "No se detectaron nombres validos");
+  }
+
+  async function saveImages(processed: ProcessedRow[]) {
+    const pending = processed.flatMap((row) => {
+      const file = files.current.get(row.fileName);
+      return file && row.found && row.cardId && !savedImages.current.has(row.fileName)
+        ? [{ file, cardId: row.cardId }]
+        : [];
+    });
+    if (!pending.length) return;
+    setAttaching({ done: 0, total: pending.length });
+    const failed = await attachImages(pending, (fileName) => {
+      savedImages.current.add(fileName);
+      setAttaching((current) => current && { ...current, done: current.done + 1 });
+    });
+    setFailedImages(failed);
+    setAttaching(null);
   }
 
   async function processImages(overrides?: Record<string, string>) {
@@ -195,6 +250,7 @@ export default function StatusDigitalesClient() {
     setSummary((json.summary ?? null) as Summary | null);
     setMessage("Status digitales procesados");
     setProcessing(false);
+    void saveImages(nextRows);
 
     const pendingContracts = nextRows.filter(
       (row) =>
@@ -268,7 +324,9 @@ export default function StatusDigitalesClient() {
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
           />
           <p className="mt-2 text-xs text-slate-500">
-            Reglas: <code>(ZR)</code> marca zona remota. <code>(ADICIONAL)</code> y <code>(ADICIONAL 2)</code> al final
+            Reglas: el nombre puede ser el número de la tarjeta, el nombre del cliente o{" "}
+            <code>NOMBRE 1234 (1)</code>, con los últimos 4 dígitos. <code>(C)</code> marca el contrato.{" "}
+            <code>(ZR)</code> marca zona remota. <code>(ADICIONAL)</code> y <code>(ADICIONAL 2)</code> al final
             seleccionan tarjetas adicionales por nombre/cédula y fecha de despacho.
           </p>
           {needsReselection ? (
@@ -282,14 +340,17 @@ export default function StatusDigitalesClient() {
           <button
             type="button"
             onClick={() => void processImages()}
-            disabled={processing || !images.length}
+            disabled={processing || Boolean(attaching) || !images.length}
             className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
           >
             {processing ? "Procesando..." : `Procesar (${images.length})`}
           </button>
           <button
             type="button"
+            disabled={Boolean(attaching)}
             onClick={() => {
+              files.current = new Map();
+              setFailedImages([]);
               setImages([]);
               setRows([]);
               setSummary(null);
@@ -300,7 +361,7 @@ export default function StatusDigitalesClient() {
               setMessage("");
               void workflowDraft.clearDraft();
             }}
-            className="rounded-xl border border-slate-300 px-4 py-2 text-sm"
+            className="rounded-xl border border-slate-300 px-4 py-2 text-sm disabled:opacity-60"
           >
             Limpiar
           </button>
@@ -343,6 +404,23 @@ export default function StatusDigitalesClient() {
         ) : null}
 
         {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
+        {attaching ? (
+          <p role="status" className="mt-1 text-sm text-slate-600">
+            Guardando imágenes en las tarjetas: {attaching.done} de {attaching.total}. No cierres esta página.
+          </p>
+        ) : null}
+        {failedImages.length ? (
+          <div role="alert" className="mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <p>
+              {failedImages.length} imagen(es) no se guardaron en su tarjeta (JPG, PNG o WEBP de hasta 8 MB):{" "}
+              {failedImages.slice(0, 5).join(", ")}
+              {failedImages.length > 5 ? "…" : ""}
+            </p>
+            <button type="button" onClick={() => void saveImages(rows)} className="mt-2 font-semibold underline">
+              Reintentar
+            </button>
+          </div>
+        ) : null}
       </Panel>
 
       <Panel className="mt-5" title={`Resultado por archivo${rows.length ? ` (${rows.length})` : ""}`}>

@@ -5,7 +5,7 @@ import { CardStatus } from "@prisma/client";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { notificationFailureMessage, notifyInBrowser } from "@/lib/browser-notifications";
 import { SLA_CLOSED_STATUSES } from "@/lib/list-query/descriptors/sla-vencidas";
-import { CardDeliveryTab, type DeliveryProof } from "@/components/cards/card-detail/card-delivery-tab";
+import { CardDeliveryTab, type CardImage, type DeliveryProof } from "@/components/cards/card-detail/card-delivery-tab";
 import { CardInfoTab, cardTypeLabel } from "@/components/cards/card-detail/card-info-tab";
 import type { OperativoMetadata } from "@/components/cards/card-detail/contact-management";
 import {
@@ -87,6 +87,7 @@ type CardDetail = {
     user: { name: string } | null;
   }>;
   deliveryProofs?: DeliveryProof[];
+  images?: CardImage[];
   activeUrgentCase: {
     id: string;
     level: number;
@@ -669,7 +670,7 @@ export function CardDetailModal({ cardId, onClose, onUpdated }: Props) {
           <TabButton active={tab === "info"} onClick={() => setTab("info")} label="Informacion" />
           <TabButton active={tab === "bitacora"} onClick={() => setTab("bitacora")} label="Bitacora" />
           <TabButton active={tab === "status"} onClick={() => setTab("status")} label="Cambiar Status" />
-          {card.deliveryProofs?.length ? (
+          {card.deliveryProofs?.length || card.images?.length ? (
             <TabButton active={tab === "entrega"} onClick={() => setTab("entrega")} label="Entrega" />
           ) : null}
           {canReassign && canManageReassignment ? (
@@ -694,7 +695,9 @@ export function CardDetailModal({ cardId, onClose, onUpdated }: Props) {
             />
           ) : null}
 
-          {tab === "entrega" ? <CardDeliveryTab cardId={card.id} proofs={card.deliveryProofs ?? []} /> : null}
+          {tab === "entrega" ? (
+            <CardDeliveryTab cardId={card.id} proofs={card.deliveryProofs ?? []} images={card.images ?? []} />
+          ) : null}
 
           {tab === "bitacora" ? (
             <div className="space-y-2">

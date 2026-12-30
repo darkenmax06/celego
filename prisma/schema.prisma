@@ -231,6 +231,7 @@ model User {
   deliveryReassignments     CardDeliveryReassignment[] @relation("ReassignmentByUser")
   workflowDrafts            WorkflowDraft[]
   generatedBizcochitos      BizcochitoBatch[]          @relation("BizcochitoGeneratedBy")
+  cardImages                CardImage[]
   createdDebitConsolidations DebitConsolidationRun[]    @relation("DebitConsolidationCreatedBy")
   reportedMobileIncidents   MobileIncident[]           @relation("MobileIncidentCreatedBy")
   updatedCardTransitionPolicies CardTransitionPolicy[]  @relation("CardTransitionPolicyUpdatedBy")
@@ -325,6 +326,7 @@ model Card {
   debitStatusEvents     DebitStatusEvent[]
   secureEvidences       SecureEvidence[]
   deliveryProofs        DeliveryProof[]
+  images                CardImage[]
   importRows            CardImportRow[]
   originQuarantines     DispatchOriginQuarantine[]
   slaExtensionRequests  SLAExtensionRequest[]
@@ -498,6 +500,25 @@ model DeliveryProof {
 
   @@index([cardId, capturedAt])
   @@index([messengerId, capturedAt])
+}
+
+/// Image that the office attached to a card while processing digital deliveries.
+model CardImage {
+  id           String   @id @default(cuid())
+  cardId       String
+  card         Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  /// Name of the file the operator selected.
+  fileName     String
+  isContract   Boolean  @default(false)
+  /// Relative to the storage dir. Personal data: serve it only to signed-in staff.
+  path         String
+  sha256       String
+  uploadedById String?
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@unique([cardId, sha256])
+  @@index([uploadedById])
 }
 
 /// Company phone controlled by the MDM app. Separate from MobileDevice, which is

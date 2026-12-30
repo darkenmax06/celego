@@ -13,8 +13,8 @@ export async function readJpeg(value: FormDataEntryValue | null) {
 }
 
 /** Saves a photo under a new name and returns its path inside the storage dir. */
-export async function storePhoto(data: Buffer, now: Date) {
-  const relative = `delivery-proofs/${now.toISOString().slice(0, 7)}/${randomUUID()}.jpg`;
+export async function storePhoto(data: Buffer, now: Date, extension = "jpg") {
+  const relative = `delivery-proofs/${now.toISOString().slice(0, 7)}/${randomUUID()}.${extension}`;
   const absolute = path.join(appStorageDir(), relative);
   await mkdir(path.dirname(absolute), { recursive: true });
   await writeFile(absolute, data);

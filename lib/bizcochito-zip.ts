@@ -3,20 +3,17 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import JSZip from "jszip";
 import type { BizcochitoSnapshot } from "@/lib/bizcochito";
+import { cardImageName } from "@/lib/contract-image";
 import { appStorageDir } from "@/lib/payroll/period-report";
 import { prisma } from "@/lib/prisma";
 
 export const PHOTO_FOLDER = "imagenes";
 
-/** "001 JUAN PEREZ 4207": the row of the Excel, the customer and the last digits. Never the whole card number. */
-export function photoBaseName(sequence: number, snapshot: Pick<BizcochitoSnapshot, "cliente" | "tc">) {
-  const name = snapshot.cliente.replace(/[\\/:*?"<>|\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
-  return `${String(sequence).padStart(3, "0")} ${name} ${snapshot.tc.slice(-4)}`;
-}
-
 /**
- * The original Excel of a Bizcochito beside the photos that messengers sent from
- * the app for its deliveries. Photos are read one by one while it downloads.
+ * The original Excel of a Bizcochito beside the images of its cards: the photos
+ * that messengers sent from the app and the images that the office processed.
+ * They are named "CUSTOMER 1234 (1)", which Celego can process again, and are read
+ * one by one while the zip downloads.
  */
 export async function bizcochitoZip(batchId: string) {
   const batch = await prisma.bizcochitoBatch.findUnique({
@@ -32,14 +29,19 @@ export async function bizcochitoZip(batchId: string) {
   if (!batch?.originalFile?.length) return null;
 
   const cardIds = batch.items.map((item) => item.cardId);
-  const [proofs, earlier] = await Promise.all([
+  const [proofs, images, otherItems] = await Promise.all([
     prisma.deliveryProof.findMany({
-      where: { cardId: { in: cardIds }, receivedAt: { lte: batch.generatedAt } },
+      where: { cardId: { in: cardIds } },
       orderBy: { receivedAt: "desc" },
       select: { cardId: true, receivedAt: true, receiptPath: true, idPath: true },
     }),
+    prisma.cardImage.findMany({
+      where: { cardId: { in: cardIds } },
+      orderBy: { createdAt: "asc" },
+      select: { cardId: true, createdAt: true, path: true, isContract: true },
+    }),
     prisma.bizcochitoItem.findMany({
-      where: { cardId: { in: cardIds }, batch: { generatedAt: { lt: batch.generatedAt } } },
+      where: { cardId: { in: cardIds }, batchId: { not: batchId } },
       select: { cardId: true, batch: { select: { generatedAt: true } } },
     }),
   ]);
@@ -48,17 +50,30 @@ export async function bizcochitoZip(batchId: string) {
   zip.file(batch.originalFileName, batch.originalFile);
   const folder = zip.folder(PHOTO_FOLDER)!;
   const missing: string[] = [];
+  const used = new Map<string, number>();
   let withPhotos = 0;
   for (const item of batch.items) {
-    // A card delivered again must not carry the photos of the delivery already reported.
-    const reportedAt = Math.max(0, ...earlier.filter((e) => e.cardId === item.cardId).map((e) => e.batch.generatedAt.getTime()));
-    const proof = proofs.find((p) => p.cardId === item.cardId && p.receivedAt.getTime() > reportedAt);
-    if (!proof) continue;
-    withPhotos += 1;
-    const base = photoBaseName(item.sequence, item.snapshot as unknown as BizcochitoSnapshot);
-    for (const [kind, relative] of [["acuse", proof.receiptPath], ["cedula", proof.idPath]]) {
-      const name = `${base} - ${kind}.jpg`;
-      const file = path.join(appStorageDir(), relative);
+    // A card delivered again belongs to several Bizcochitos: each has what arrived since the one before.
+    // An image that arrives after its Bizcochito still belongs to it.
+    const others = otherItems.filter((other) => other.cardId === item.cardId).map((other) => other.batch.generatedAt);
+    const since = Math.max(0, ...others.filter((date) => date < batch.generatedAt).map(Number));
+    const until = Math.min(Infinity, ...others.filter((date) => date > batch.generatedAt).map(Number));
+    const belongs = (date: Date) => date.getTime() > since && date.getTime() <= until;
+
+    const proof = proofs.find((p) => p.cardId === item.cardId && belongs(p.receivedAt));
+    const files = [
+      ...(proof ? [proof.receiptPath, proof.idPath] : []).map((file) => ({ path: file, isContract: false })),
+      ...images.filter((image) => image.cardId === item.cardId && belongs(image.createdAt)),
+    ];
+    if (files.length) withPhotos += 1;
+    const { cliente, tc } = item.snapshot as unknown as BizcochitoSnapshot;
+    for (const stored of files) {
+      const base = `${cardImageName(cliente, tc)}${stored.isContract ? " (C)" : ""}`;
+      // Shared by cards with the same name and last digits, so no file replaces another.
+      const number = (used.get(base) ?? 0) + 1;
+      used.set(base, number);
+      const name = `${base} (${number})${path.extname(stored.path)}`;
+      const file = path.join(appStorageDir(), stored.path);
       if (!(await stat(file).catch(() => null))) {
         missing.push(name);
         continue;

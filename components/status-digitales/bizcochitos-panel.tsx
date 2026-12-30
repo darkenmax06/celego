@@ -161,7 +161,7 @@ export function BizcochitosPanel() {
         </div>
         <div className="border-t border-amber-100 bg-amber-50/70 px-5 py-3 text-xs text-amber-900">
           Incluye todas las entregas digitales pendientes y marca únicamente el ciclo exportado. Descarga un zip con
-          el Excel y la carpeta de imágenes de las entregas hechas en la app.
+          el Excel y la carpeta de imágenes: las de la app y las procesadas aquí.
         </div>
       </section>
 

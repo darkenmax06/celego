@@ -7,6 +7,7 @@ import { afterAll, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   bizcochitoBatch: { findUnique: vi.fn() },
   deliveryProof: { findMany: vi.fn() },
+  cardImage: { findMany: vi.fn() },
   bizcochitoItem: { findMany: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks }));
@@ -26,8 +27,10 @@ const proof = (cardId: string, day: number, file: string) => ({
 
 beforeEach(() => {
   mkdirSync(storage, { recursive: true });
-  for (const name of ["new-r", "new-i", "old-r", "old-i", "lost-r"]) writeFileSync(join(storage, `${name}.jpg`), name);
+  for (const name of ["new-r", "new-i", "old-r", "old-i", "lost-r", "office", "contract"]) writeFileSync(join(storage, `${name}.jpg`), name);
   mocks.bizcochitoItem.findMany.mockResolvedValue([]);
+  mocks.deliveryProof.findMany.mockResolvedValue([]);
+  mocks.cardImage.findMany.mockResolvedValue([]);
   mocks.bizcochitoBatch.findUnique.mockResolvedValue({
     code: "BIZ-1", generatedAt: at(20), originalFileName: "BIZ-1.xlsx", originalFile: Buffer.from("excel"),
     items: [item("a", 1, "JUAN/PÉREZ"), item("b", 2, "SIN FOTOS"), item("c", 3, "ANA")],
@@ -44,7 +47,7 @@ const open = async () => {
 it("puts the Excel beside a folder with the photos, without the card number", async () => {
   mocks.deliveryProof.findMany.mockResolvedValue([proof("a", 15, "new"), proof("a", 10, "old")]);
   const { result, zip, files } = await open();
-  expect(files).toEqual(["BIZ-1.xlsx", "imagenes/001 JUAN PÉREZ 1234 - acuse.jpg", "imagenes/001 JUAN PÉREZ 1234 - cedula.jpg"]);
+  expect(files).toEqual(["BIZ-1.xlsx", "imagenes/JUAN PÉREZ 1234 (1).jpg", "imagenes/JUAN PÉREZ 1234 (2).jpg"]);
   expect(await zip.file("BIZ-1.xlsx")!.async("string")).toBe("excel");
   expect(await zip.file(files[1])!.async("string")).toBe("new-r");
   expect(result.withPhotos).toBe(1);
@@ -60,6 +63,30 @@ it("names the photos that are missing on the server", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   mocks.deliveryProof.findMany.mockResolvedValue([proof("c", 15, "lost")]);
   const { zip, files } = await open();
-  expect(files).toContain("imagenes/003 ANA 1234 - acuse.jpg");
-  expect(await zip.file("imagenes/FALTAN.txt")!.async("string")).toContain("003 ANA 1234 - cedula.jpg");
+  expect(files).toContain("imagenes/ANA 1234 (1).jpg");
+  expect(await zip.file("imagenes/FALTAN.txt")!.async("string")).toContain("ANA 1234 (2).jpg");
+});
+
+const image = (cardId: string, day: number, file: string, isContract = false) => ({
+  cardId, createdAt: at(day), path: `${file}.jpg`, isContract,
+});
+
+it("adds the images that the office processed, even when they arrive after the Bizcochito", async () => {
+  mocks.cardImage.findMany.mockResolvedValue([image("b", 19, "office"), image("c", 21, "office"), image("c", 21, "contract", true)]);
+  const { result, files } = await open();
+  expect(files.slice(1)).toEqual(["imagenes/SIN FOTOS 1234 (1).jpg", "imagenes/ANA 1234 (1).jpg", "imagenes/ANA 1234 (C) (1).jpg"]);
+  expect(result.withPhotos).toBe(2);
+});
+
+it("leaves for the next Bizcochito what arrived for a later delivery", async () => {
+  mocks.bizcochitoItem.findMany.mockResolvedValue([{ cardId: "a", batch: { generatedAt: at(25) } }]);
+  mocks.cardImage.findMany.mockResolvedValue([image("a", 26, "office")]);
+  expect((await open()).files).toEqual(["BIZ-1.xlsx"]);
+});
+
+it("does not overwrite images of two cards with the same name and last digits", async () => {
+  const batch = await mocks.bizcochitoBatch.findUnique();
+  batch.items = [item("a", 1, "ANA"), item("b", 2, "ANA")];
+  mocks.cardImage.findMany.mockResolvedValue([image("a", 19, "office"), image("b", 19, "contract")]);
+  expect((await open()).files.slice(1)).toEqual(["imagenes/ANA 1234 (1).jpg", "imagenes/ANA 1234 (2).jpg"]);
 });

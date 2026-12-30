@@ -73,3 +73,15 @@ export function peelFileTags(rawFileName: string): FileTags {
 
   return { base, isRemote, additionalIndex, isContract };
 }
+
+/** "PETRONILA AQUINO 8986": the name that identifies the images of a card. Never the whole card number. */
+export function cardImageName(customerName: string, tc: string) {
+  const name = customerName.replace(/[\\/:*?"<>|\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  return `${name} ${tc.slice(-4)}`;
+}
+
+/** Reads back `cardImageName`, once the trailing tags are gone. Null when the name has no last digits. */
+export function splitCardImageName(base: string) {
+  const match = base.trim().match(/^(.*\p{L}\.?)\s+(\d{4})$/u);
+  return match ? { name: match[1].trim(), last4: match[2] } : null;
+}

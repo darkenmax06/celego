@@ -141,3 +141,36 @@ vi.mock("@/lib/payroll/counting", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/payroll/counting")>()),
   syncCardsAfterChange: vi.fn(async () => ({ UPDATED: 0, PENDING: 0, UNCHANGED: 0 })),
 }));
+
+describe("POST /api/status-digitales — images named NOMBRE 1234 (1)", () => {
+  const send = async (...names: string[]) => {
+    const items = names.map((fileName) => ({
+      fileName, identifier: fileName.replace(/\.jpg$/, "").replace(/\s*\(\d+\)\s*$/, ""), isRemote: false,
+    }));
+    return (await readJson(await postStatusDigitales(req({ items })))) as {
+      rows: Array<{ found: boolean; cardId?: string; action: string }>;
+    };
+  };
+
+  it("matches both images to the card of that customer with those last digits", async () => {
+    seedCard({ id: "other", tc: "4000000000001111", nombre: "PETRONILA AQUINO" });
+    seedCard({ id: "right", tc: "4000000000008986", nombre: "PETRONILA AQUINO" });
+    const { rows } = await send("PETRONILA AQUINO 8986 (1).jpg", "PETRONILA AQUINO 8986 (2).jpg");
+    expect(rows.map((row) => row.cardId)).toEqual(["right", "right"]);
+    expect(prisma.__row("card", "right")?.status).toBe("ENTREGA_DIGITAL");
+    expect(prisma.__row("card", "other")?.status).toBe("EN_RUTA");
+  });
+
+  it("asks when two cards share the name and the last digits", async () => {
+    seedCard({ id: "one", tc: "4000000000008986", nombre: "PETRONILA AQUINO" });
+    seedCard({ id: "two", tc: "5000000000008986", nombre: "PETRONILA AQUINO" });
+    const { rows } = await send("PETRONILA AQUINO 8986 (1).jpg");
+    expect(rows[0].action).toBe("AMBIGUA_REQUIERE_REVISION");
+  });
+
+  it("does not guess when the last digits are of no card of that customer", async () => {
+    seedCard({ id: "other", tc: "4000000000001111", nombre: "PETRONILA AQUINO" });
+    const { rows } = await send("PETRONILA AQUINO 8986 (1).jpg");
+    expect(rows[0]).toMatchObject({ found: false, action: "NO_ENCONTRADA" });
+  });
+});
