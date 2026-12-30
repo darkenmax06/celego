@@ -174,8 +174,8 @@ describe("SlaVencidasClient — card-groups selection wiring (ADMIN)", () => {
       expect(screen.getByText(/No hay tarjetas SLA vencidas/)).toBeInTheDocument(),
     );
     const cell = screen.getByText(/No hay tarjetas SLA vencidas/).closest("td")!;
-    // 10 default visible column groups + 1 for the checkbox column.
-    expect(cell.getAttribute("colspan")).toBe("11");
+    // 11 default visible column groups + 1 for the checkbox column.
+    expect(cell.getAttribute("colspan")).toBe("12");
   });
 
   it("keeps the checkbox column out of the exportable column set", async () => {

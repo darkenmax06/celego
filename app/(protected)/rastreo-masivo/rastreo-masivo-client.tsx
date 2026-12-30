@@ -463,9 +463,9 @@ export default function RastreoMasivoClient() {
 
   const renderTableRow = (row: Row) => (
     <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70 transition-colors">
-      {visibleColumns.map((colKey) => (
-        <td key={`${row.id}-${colKey}`} className="px-3 py-2.5 truncate text-sm text-slate-700">
-          {cellValue(row, colKey)}
+      {visibleDefs.map(({ key }) => (
+        <td key={`${row.id}-${key}`} className="px-3 py-2.5 truncate text-sm text-slate-700">
+          {cellValue(row, key)}
         </td>
       ))}
       <td className="px-3 py-2.5 text-right whitespace-nowrap">
