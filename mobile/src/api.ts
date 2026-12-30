@@ -11,21 +11,34 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(url: string, init: RequestInit, timeout = TIMEOUT_MS): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
-  try {
-    const res = await fetch(url, { ...init, signal: controller.signal });
-    const json = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(json?.error ?? `Celego respondió ${res.status}`, res.status);
-    return json as T;
-  } finally {
-    clearTimeout(timer);
-  }
+/**
+ * XMLHttpRequest and not fetch: React Native answers fetch through a JS timer, and
+ * those stop while the app is not on screen, so background sending would hang.
+ */
+function call<T>(url: string, init: { method?: string; headers?: Record<string, string>; body?: string | FormData }, timeout = TIMEOUT_MS): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(init.method ?? "GET", url);
+    for (const [name, value] of Object.entries(init.headers ?? {})) request.setRequestHeader(name, value);
+    request.timeout = timeout;
+    request.onload = () => {
+      let body: (T & { error?: string }) | null = null;
+      try {
+        body = JSON.parse(request.responseText);
+      } catch {
+        // Not from Celego, such as an error page from a proxy. Never counts as sent.
+      }
+      if (body && request.status >= 200 && request.status < 300) resolve(body);
+      else reject(new ApiError(body?.error ?? `Celego respondió ${request.status}`, request.status));
+    };
+    request.onerror = () => reject(new Error("Network request failed"));
+    request.ontimeout = () => reject(new Error("Network request timed out"));
+    request.send(init.body);
+  });
 }
 
 const auth = (state: AppState) => ({ Authorization: `Bearer ${state.token}` });
-const json = (state: AppState, body: object): RequestInit => ({
+const json = (state: AppState, body: object) => ({
   method: "POST",
   headers: { ...auth(state), "Content-Type": "application/json" },
   body: JSON.stringify(body),
