@@ -23,8 +23,10 @@ export async function POST(request: Request) {
 
   const commandDone =
     body.commandDone && body.commandDone === device.pendingCommand ? body.commandDone : null;
-  // After a wipe there is nothing left to confirm with, so the phone confirms just before.
-  const finished = commandDone === "WIPE" || (body.released && device.status === "RELEASING");
+  // The phone confirms a wipe just before it, so this does not prove that it was erased. The
+  // order stays: an erased phone never reports again, and one that does gets it again.
+  const wiping = commandDone === "WIPE";
+  const finished = body.released && device.status === "RELEASING";
 
   const data: Prisma.MdmDeviceUpdateManyMutationInput = {
     lastSyncAt: now,
@@ -42,7 +44,7 @@ export async function POST(request: Request) {
   };
   if (finished) Object.assign(data, { status: "RELEASED", tokenHash: null, pendingCommand: null });
   await prisma.mdmDevice.updateMany({ where: { id: device.id }, data });
-  if (commandDone && !finished) {
+  if (commandDone && !finished && !wiping) {
     // Conditional: the panel may have replaced the command meanwhile.
     await prisma.mdmDevice.updateMany({
       where: { id: device.id, pendingCommand: commandDone },

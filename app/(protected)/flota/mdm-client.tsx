@@ -57,7 +57,7 @@ const CONFIRM: Partial<Record<Action, { title: string; message: string; label: s
   WIPE: {
     title: "¿Borrar el teléfono?",
     message:
-      "Se borra todo lo que tiene el teléfono en su próximo contacto. No se puede deshacer y habrá que enrolarlo de nuevo.",
+      "Se borra todo lo que tiene el teléfono en su próximo contacto. No se puede deshacer y habrá que enrolarlo de nuevo. La orden se repite mientras el teléfono siga reportando.",
     label: "Borrar teléfono",
   },
   RELEASE: {
@@ -68,7 +68,7 @@ const CONFIRM: Partial<Record<Action, { title: string; message: string; label: s
   MARK_RELEASED: {
     title: "¿Marcar como liberado?",
     message:
-      "Úsalo solo si el teléfono se perdió o se dañó. Celego deja de aceptar sus reportes, pero las restricciones siguen en el teléfono.",
+      "Úsalo si viste que el teléfono se borró, o si se perdió o se dañó. Celego deja de aceptar sus reportes; si no se borró, las restricciones siguen en el teléfono.",
     label: "Marcar como liberado",
   },
 };
@@ -459,13 +459,18 @@ function DeviceModal({
               {button("WIPE", "Borrar teléfono", DANGER)}
             </>
           ) : null}
-          {device.status === "RELEASING" ? (
-            <>
-              {button("CANCEL_RELEASE", "Cancelar liberación")}
-              {button("MARK_RELEASED", "Marcar como liberado", DANGER)}
-            </>
-          ) : null}
+          {device.status === "RELEASING" ? button("CANCEL_RELEASE", "Cancelar liberación") : null}
+          {device.status === "RELEASING" || device.pendingCommand === "WIPE"
+            ? button("MARK_RELEASED", "Marcar como liberado", DANGER)
+            : null}
         </div>
+        {device.pendingCommand === "WIPE" ? (
+          <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            Borrado ordenado, sin confirmar. Un teléfono borrado deja de reportar; su último contacto fue{" "}
+            {device.lastSyncAt ? formatDateTime(device.lastSyncAt) : "desconocido"}. Cuando veas que se borró, márcalo como
+            liberado.
+          </p>
+        ) : null}
         {code ? (
           <div role="status" className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-slate-700">
             <p>Código de un solo uso. Vence en 24 horas y no se vuelve a mostrar:</p>

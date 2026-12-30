@@ -83,9 +83,11 @@ Answer:
 ```
 
 - `command`: `LOCK` runs first and is confirmed with `commandDone: "LOCK"`. `WIPE`
-  is confirmed **before** erasing, because nothing is left to confirm afterwards.
+  is confirmed **before** erasing, because nothing is left to confirm afterwards. That
+  does not prove the phone was erased, so the order stays until an admin marks the
+  phone as released: if it reports again, it gets `WIPE` again.
 - `release`: remove every restriction, then send `released: true`.
-- After a confirmed wipe or release the answer is `{ "released": true }` and the
+- After a confirmed release the answer is `{ "released": true }` and the
   token stops working (`401`).
 - Offline, the phone keeps its last policy.
 

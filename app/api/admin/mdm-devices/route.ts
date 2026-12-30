@@ -222,7 +222,7 @@ export async function PATCH(request: Request) {
               break;
             case "MARK_RELEASED":
               // For a lost or erased phone, which will never confirm by itself.
-              requireStatus("RELEASING");
+              if (device.pendingCommand !== "WIPE") requireStatus("RELEASING");
               data = { status: "RELEASED", tokenHash: null, pendingCommand: null };
               break;
           }
