@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Panel } from "@/components/ui/panel";
 import { formatDay } from "@/components/mensajeros/payroll-panel";
+import { PeriodDatesEditor } from "@/components/mensajeros/period-dates-editor";
 
 type Period = {
   id: string;
@@ -115,14 +116,22 @@ export function GeneralPeriods() {
                   {formatDay(period.fromDate)} al {formatDay(period.toDate)} · {period.lockedCount} mensajeros bloqueados
                 </span>
               </span>
-              <span className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <PeriodDatesEditor
+                  period={period}
+                  locked={period.lockedCount > 0}
+                  onSaved={async () => {
+                    setMessage("Fechas del periodo actualizadas");
+                    await load();
+                  }}
+                />
                 <button onClick={() => setPending({ action: "lock", period })} disabled={busy} className="rounded-lg bg-[#0f2544] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
                   Bloquear a todos
                 </button>
                 <button onClick={() => setPending({ action: "remove", period })} className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700">
                   Eliminar
                 </button>
-              </span>
+              </div>
             </li>
           ))}
         </ul>

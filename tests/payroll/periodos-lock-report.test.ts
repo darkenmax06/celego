@@ -2,17 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => {
   const tx = {
-    payrollPeriodLock: { findUnique: vi.fn(), upsert: vi.fn() },
+    payrollPeriodLock: { findUnique: vi.fn(), upsert: vi.fn(), count: vi.fn() },
+    payrollPeriod: { update: vi.fn() },
+    messengerPayment: { findMany: vi.fn() },
   };
   return {
     tx,
     prisma: {
-      payrollPeriod: { findUnique: vi.fn() },
+      payrollPeriod: { findUnique: vi.fn(), findMany: vi.fn() },
       payrollPeriodLock: { findUnique: vi.fn() },
       messenger: { findMany: vi.fn() },
       $transaction: vi.fn(),
     },
     closePayment: vi.fn(),
+    refreshPaymentTotals: vi.fn(),
     storePeriodReport: vi.fn(),
   };
 });
@@ -24,6 +27,7 @@ vi.mock("@/lib/api-session", () => ({
 vi.mock("@/lib/payroll/payments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/payroll/payments")>()),
   closePayment: db.closePayment,
+  refreshPaymentTotals: db.refreshPaymentTotals,
 }));
 vi.mock("@/lib/payroll/period-report", () => ({ storePeriodReport: db.storePeriodReport }));
 
@@ -160,5 +164,44 @@ describe("PATCH /api/mensajeros/periodos REGENERATE_REPORT", () => {
     const response = await patch({ action: "REGENERATE_REPORT", periodId: PERIOD, messengerId: M1 });
 
     expect(response.status).toBe(500);
+  });
+});
+
+describe("PATCH /api/mensajeros/periodos UPDATE_DATES", () => {
+  const day = (key: string) => new Date(`${key}T00:00:00.000Z`);
+  const update = (from: string, to: string) => patch({ action: "UPDATE_DATES", periodId: PERIOD, from, to });
+
+  beforeEach(() => {
+    db.prisma.payrollPeriod.findMany.mockResolvedValue([
+      { id: PERIOD, label: "Quincena 1", messengerId: null, fromDate: day("2026-10-01"), toDate: day("2026-10-15") },
+      { id: "cperiod0000002", label: "Quincena 2", messengerId: null, fromDate: day("2026-10-18"), toDate: day("2026-10-31") },
+    ]);
+    db.tx.payrollPeriodLock.count.mockResolvedValue(0);
+    db.tx.payrollPeriod.update.mockResolvedValue({ id: PERIOD });
+    db.tx.messengerPayment.findMany.mockResolvedValue([{ id: "pay-1" }, { id: "pay-2" }]);
+  });
+
+  it("moves an unlocked period, ignoring its own old range, and recomputes its payments", async () => {
+    expect((await update("2026-10-02", "2026-10-17")).status).toBe(200);
+    expect(db.tx.payrollPeriod.update).toHaveBeenCalledWith({
+      where: { id: PERIOD },
+      data: { fromDate: day("2026-10-02"), toDate: day("2026-10-17") },
+    });
+    expect(db.refreshPaymentTotals.mock.calls.map(([, id]) => id)).toEqual(["pay-1", "pay-2"]);
+  });
+
+  it("refuses while any messenger is locked", async () => {
+    db.tx.payrollPeriodLock.count.mockResolvedValue(1);
+    expect((await update("2026-10-02", "2026-10-17")).status).toBe(409);
+    expect(db.tx.payrollPeriod.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["overlap", "2026-10-01", "2026-10-18", 409],
+    ["inverted range", "2026-10-15", "2026-10-01", 422],
+    ["invalid date", "nope", "2026-10-15", 400],
+  ])("rejects %s", async (_name, from, to, status) => {
+    expect((await update(from, to)).status).toBe(status);
+    expect(db.tx.payrollPeriod.update).not.toHaveBeenCalled();
   });
 });

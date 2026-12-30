@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { PeriodDatesEditor } from "@/components/mensajeros/period-dates-editor";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatCurrencyDOP, toCents } from "@/lib/money";
 
@@ -293,7 +294,18 @@ export function PayrollPanel({ messengerId, onChanged }: { messengerId: string; 
                   ) : null}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {/* General periods affect every messenger, so their dates change from the general list. */}
+                {period.messengerId ? (
+                  <PeriodDatesEditor
+                    period={period}
+                    locked={period.status === "BLOQUEADO"}
+                    onSaved={async () => {
+                      setMessage("Fechas del periodo actualizadas", "success");
+                      await refreshAll();
+                    }}
+                  />
+                ) : null}
                 <button onClick={() => setSelected(selected === period.id ? null : period.id)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">
                   {selected === period.id ? "Ocultar pago" : "Ver pago"}
                 </button>
