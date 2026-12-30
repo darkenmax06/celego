@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dumps the Celego database and hands the file to $BACKUP_HOOK, which ships it
-# off the server. The local copy is removed once the hook succeeds; if the hook
-# fails, the dump stays in $BACKUP_DIR (last $KEEP_FAILED files) so nothing is lost.
+# off the server, along with the delivery photos in $PHOTOS_DIR. The local copy is
+# removed once the hook succeeds; if the hook fails, the dump stays in $BACKUP_DIR (last $KEEP_FAILED files) so nothing is lost.
 set -euo pipefail
 
 PROJECT_DIR="${PROJECT_DIR:-/home/server/home/apps/celego}"
@@ -12,6 +12,7 @@ KEEP_FAILED="${KEEP_FAILED:-3}"
 DOCKER_BIN="${DOCKER_BIN:-docker}"
 BACKUP_HOOK="${BACKUP_HOOK:-}"
 export BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-15}"
+export PHOTOS_DIR="${PHOTOS_DIR:-$PROJECT_DIR/storage/delivery-proofs}"
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup_file="$BACKUP_DIR/celego-$timestamp.sql.gz"
