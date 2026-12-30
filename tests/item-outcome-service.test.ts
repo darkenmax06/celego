@@ -577,6 +577,28 @@ describe("applyItemOutcome — deliveredWithoutContract (contract exception)", (
     expect(prisma.__row("routeItem", ITEM_ID)?.outcome).toBe("ACUSE_RECIBIDO");
   });
 
+  it.each([
+    [false, "ENTREGA_DIGITAL"],
+    [true, "ENTREGA_DIGITAL_SIN_CONTRATO"],
+  ])("sends a delivery with photos to the digital status (without contract: %s)", async (deliveredWithoutContract, status) => {
+    seedRouteItem({ cardStatus: "EN_RUTA" });
+
+    await run((tx) =>
+      applyItemOutcome({
+        tx: tx as never,
+        domain: "ROUTE",
+        itemId: ITEM_ID,
+        result: "ACUSE_RECIBIDO",
+        byUserId: "user-1",
+        deliveredWithoutContract,
+        digitalDelivery: true,
+      }),
+    );
+
+    expect(prisma.__row("card", CARD_ID)).toMatchObject({ status, digitalDeliveryCycle: 1, bizcochito: false });
+    expect(prisma.__row("routeItem", ITEM_ID)?.outcome).toBe("ACUSE_RECIBIDO");
+  });
+
   it("does NOT diverge nextStatus for a non-delivered outcome even when deliveredWithoutContract is true", async () => {
     seedRouteItem({ cardStatus: "EN_RUTA" });
 

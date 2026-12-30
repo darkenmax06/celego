@@ -61,6 +61,9 @@ const ALLOWED_EDGES: readonly CardTransitionEdge[] = [
   { from: "EN_RUTA", to: "ENTREGA_SIN_CONTRATO" },
   { from: "ENTREGA_SIN_CONTRATO", to: "ACUSE_RECIBIDO" },
   { from: "ENTREGA_DIGITAL_SIN_CONTRATO", to: "ENTREGA_DIGITAL" },
+  // Deliveries with photos from the messengers' app.
+  { from: "EN_RUTA", to: "ENTREGA_DIGITAL" },
+  { from: "EN_RUTA", to: "ENTREGA_DIGITAL_SIN_CONTRATO" },
   // SDD solicitudes-reclamaciones-urgentes (design D5): advisory edges for
   // the new EN_PROCESO_DE_RETORNO status. SHADOW-only, never enforced.
   { from: "EN_RUTA", to: "EN_PROCESO_DE_RETORNO" },

@@ -22,7 +22,7 @@ const schema = z.object({
   accuracy: z.coerce.number().min(0).optional(),
 });
 
-/** Closes the card as delivered, through its route when it has one. */
+/** Closes the card as a digital delivery, so the next Bizcochito includes it. Through its route when it has one. */
 async function markDelivered(tx: Prisma.TransactionClient, card: Card, messengerId: string, byUserId: string) {
   const deliveredWithoutContract = card.hasContract && !card.contractImageAt;
   const item = await tx.routeItem.findFirst({
@@ -39,13 +39,14 @@ async function markDelivered(tx: Prisma.TransactionClient, card: Card, messenger
       comentario: "Entrega con fotos desde la app",
       byUserId,
       deliveredWithoutContract,
+      digitalDelivery: true,
     });
     return outcome.observation;
   }
   await applyCardTransition({
     tx,
     card,
-    nextStatus: deliveredWithoutContract ? CardStatus.ENTREGA_SIN_CONTRATO : CardStatus.ACUSE_RECIBIDO,
+    nextStatus: deliveredWithoutContract ? CardStatus.ENTREGA_DIGITAL_SIN_CONTRATO : CardStatus.ENTREGA_DIGITAL,
     byUserId,
     note: `Entrega con fotos desde la app${deliveredWithoutContract ? " (sin contrato)" : ""}`,
   });

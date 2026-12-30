@@ -84,12 +84,12 @@ codigo de barras del acuse: tarjeta en credito, solicitud en debito.
 | `latitude`, `longitude`, `accuracy` | Opcionales |
 | `receipt`, `idPhoto` | Fotos JPEG del acuse y la cedula, hasta 8 MB cada una |
 
-Marca la tarjeta como `ACUSE_RECIBIDO`, o `ENTREGA_SIN_CONTRATO` si le falta el
-contrato. Si la tarjeta ya no estaba abierta para ese mensajero, guarda las fotos
+Marca la tarjeta como `ENTREGA_DIGITAL`, o `ENTREGA_DIGITAL_SIN_CONTRATO` si le falta
+el contrato, y asi entra en el proximo Bizcochito, cuyo zip lleva las fotos. Si la tarjeta ya no estaba abierta para ese mensajero, guarda las fotos
 sin cambiar el estado y responde `applied: false`.
 
-Las fotos quedan en `storage/delivery-proofs`. **No entran en el respaldo de la
-base de datos:** hay que respaldar esa carpeta.
+Las fotos quedan en `storage/delivery-proofs`. El respaldo del servidor las
+copia aparte de la base de datos (`scripts/backup-hooks/README.md`).
 
 ## 4) Rutas del mensajero (legacy)
 

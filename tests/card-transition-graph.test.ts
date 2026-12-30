@@ -50,9 +50,9 @@ describe("evaluateEdge", () => {
 });
 
 describe("listAllowedEdges", () => {
-  it("exposes exactly the 16 defensively-minimal edges documented above (8 pre-existing + 5 credit advisory + 3 debit advisory), no more", () => {
+  it("exposes exactly the 18 defensively-minimal edges documented above (8 pre-existing + 5 credit advisory + 3 debit advisory + 2 app deliveries), no more", () => {
     const edges = listAllowedEdges();
-    expect(edges).toHaveLength(16);
+    expect(edges).toHaveLength(18);
     expect(edges).toEqual(
       expect.arrayContaining([
         { from: "EN_RUTA", to: "EN_RUTA" },
@@ -63,6 +63,8 @@ describe("listAllowedEdges", () => {
         { from: "EN_RUTA", to: "ENTREGA_SIN_CONTRATO" },
         { from: "ENTREGA_SIN_CONTRATO", to: "ACUSE_RECIBIDO" },
         { from: "ENTREGA_DIGITAL_SIN_CONTRATO", to: "ENTREGA_DIGITAL" },
+        { from: "EN_RUTA", to: "ENTREGA_DIGITAL" },
+        { from: "EN_RUTA", to: "ENTREGA_DIGITAL_SIN_CONTRATO" },
         { from: "EN_RUTA", to: "EN_PROCESO_DE_RETORNO" },
         { from: "ENTREGA_DIGITAL", to: "EN_PROCESO_DE_RETORNO" },
         { from: "EN_PROCESO_DE_RETORNO", to: "RETORNADA" },

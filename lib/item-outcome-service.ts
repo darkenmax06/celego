@@ -78,6 +78,11 @@ export type ApplyItemOutcomeInput = {
    * untouched — only `nextStatus` diverges, here in the caller.
    */
   deliveredWithoutContract?: boolean;
+  /**
+   * ROUTE domain only. The delivery has photos, so the card goes to the digital
+   * status (with or without contract) instead of the physical one.
+   */
+  digitalDelivery?: boolean;
 };
 
 export type ApplyItemOutcomeResult = {
@@ -164,8 +169,14 @@ async function applyRouteItemOutcome(input: ApplyItemOutcomeInput): Promise<Appl
   // SDD contrato-tarjetas-pistoleo (design D3): diverge ONLY the card-status
   // write, ONLY for the delivered outcome. `RouteItem.outcome` keeps writing
   // the normalized `ACUSE_RECIBIDO` value below unchanged.
-  const nextStatus =
-    input.deliveredWithoutContract && outcome === "ACUSE_RECIBIDO"
+  const delivered = outcome === "ACUSE_RECIBIDO";
+  const isContractException = Boolean(input.deliveredWithoutContract) && delivered;
+  const isDigital = Boolean(input.digitalDelivery) && delivered;
+  const nextStatus = isDigital
+    ? isContractException
+      ? "ENTREGA_DIGITAL_SIN_CONTRATO"
+      : "ENTREGA_DIGITAL"
+    : isContractException
       ? "ENTREGA_SIN_CONTRATO"
       : outcomeToCardStatus(outcome);
   const statusChanged = item.card.status !== nextStatus;
@@ -193,15 +204,16 @@ async function applyRouteItemOutcome(input: ApplyItemOutcomeInput): Promise<Appl
   };
 
   const shouldLog = shouldLogOutcomeTransition({ outcome, statusChanged, comentario: input.comentario });
-  const isContractException = nextStatus === "ENTREGA_SIN_CONTRATO";
   const note = shouldLog
-    ? buildOutcomeNote({
-        domain: "ROUTE",
-        outcome,
-        comentario: input.comentario,
-        routeId: item.routeId,
-        messengerName: item.route.messenger?.nombre ?? null,
-      }) + (isContractException ? " (sin contrato)" : "")
+    ? (isDigital && trimmedComment
+        ? `${trimmedComment} (ruta ${item.routeId})`
+        : buildOutcomeNote({
+            domain: "ROUTE",
+            outcome,
+            comentario: input.comentario,
+            routeId: item.routeId,
+            messengerName: item.route.messenger?.nombre ?? null,
+          })) + (isContractException ? " (sin contrato)" : "")
     : null;
 
   await applyCardTransition({

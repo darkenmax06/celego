@@ -71,21 +71,21 @@ describe("POST /api/mobile/entregas", () => {
     expect((await send()).status).toBe(201);
     expect(files()).toHaveLength(2);
     expect(mocks.deliveryProof.create.mock.calls[0][0].data).toMatchObject({ id: ID, latitude: 18.48, longitude: -69.93 });
-    expect(mocks.applyCardTransition.mock.calls[0][0]).toMatchObject({ nextStatus: "ACUSE_RECIBIDO" });
+    expect(mocks.applyCardTransition.mock.calls[0][0]).toMatchObject({ nextStatus: "ENTREGA_DIGITAL" });
   });
 
   it("closes the item when the card is on a route", async () => {
     mocks.routeItem.findFirst.mockResolvedValue({ id: "item-1" });
     mocks.applyItemOutcome.mockResolvedValue({ observation: null });
     expect((await send()).status).toBe(201);
-    expect(mocks.applyItemOutcome.mock.calls[0][0]).toMatchObject({ domain: "ROUTE", itemId: "item-1", result: "ACUSE_RECIBIDO" });
+    expect(mocks.applyItemOutcome.mock.calls[0][0]).toMatchObject({ domain: "ROUTE", itemId: "item-1", result: "ACUSE_RECIBIDO", digitalDelivery: true });
     expect(mocks.applyCardTransition).not.toHaveBeenCalled();
   });
 
   it("does not hide a missing contract", async () => {
     setCard(card({ hasContract: true }));
     await send();
-    expect(mocks.applyCardTransition.mock.calls[0][0]).toMatchObject({ nextStatus: "ENTREGA_SIN_CONTRATO" });
+    expect(mocks.applyCardTransition.mock.calls[0][0]).toMatchObject({ nextStatus: "ENTREGA_DIGITAL_SIN_CONTRATO" });
   });
 
   it("answers a resent delivery without repeating it", async () => {
