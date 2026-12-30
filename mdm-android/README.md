@@ -49,17 +49,22 @@ activar el kiosko, porque dentro no se puede entrar a Ajustes.
 con un botón. Para armar la carpeta y su zip en `output/`:
 
 ```bash
+./gradlew assembleRelease
 node instalador/empaquetar.mjs https://servidor-de-celego [app-mdm.apk] [app-entregas.apk]
 ```
+
+La app de entregas sale por defecto de `output/celego-entregas.apk`, compilada sin
+`CELEGO_ALLOW_HTTP` (ver `mobile/README.md`).
 
 La oficina crea el teléfono en **Flota** y le da a la tienda el código, que vence en
 24 horas. La tienda descomprime el zip, abre `Configurar telefono.exe`, conecta el
 teléfono y pega el código. La carpeta no lleva usuarios ni contraseñas. El programa
 no está firmado: Windows puede avisar la primera vez.
 
-Antes de repartirlo, firma las dos apps con una clave propia y guárdala. Un teléfono
-configurado solo acepta actualizaciones con la misma firma; cambiarla obliga a
-restablecerlo.
+El script firma las dos apps con la clave de Celego, que vive fuera del repositorio
+(`Documentos/Celego firma`, o la carpeta de `CELEGO_FIRMA`). Guarda una copia en otro
+lugar: un teléfono configurado solo acepta actualizaciones con esa firma, y perderla
+obliga a restablecerlo.
 
 ## Enrolar un teléfono real
 
