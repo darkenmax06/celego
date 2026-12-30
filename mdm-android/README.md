@@ -57,6 +57,7 @@ Usa un teléfono que se pueda borrar.
 adb install -t app/build/outputs/apk/debug/app-debug.apk
 adb shell dpm set-device-owner com.celego.mdm/.AdminReceiver
 adb shell dumpsys deviceidle whitelist +com.celego.mdm
+adb shell pm grant com.celego.mdm android.permission.WRITE_SECURE_SETTINGS
 ```
 
 5. Enrólalo desde la app, como en el emulador. La versión de prueba acepta HTTP
@@ -77,8 +78,10 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 - Falta probar otras marcas, el borrado remoto y un día completo con el ahorro de
   batería.
 - En Android 12 o anterior, el panel que se desliza desde arriba permite apagar los
-  datos móviles aunque estén restringidos. Por eso la app lo desactiva en esas
-  versiones, y con él las notificaciones.
+  datos móviles aunque estén restringidos. La app quita de ahí los botones de
+  Internet, modo avión y zona Wi-Fi, y los vuelve a quitar si alguien los agrega.
+  Para eso necesita el permiso `WRITE_SECURE_SETTINGS`, que se da una vez por cable.
+  Sin él, la app cierra el panel entero, y con él las notificaciones.
 - Play Store no se puede bloquear. Una app instalada que no esté permitida se
   bloquea a los pocos segundos.
 - Nada impide sacar el SIM ni que se agote la batería.

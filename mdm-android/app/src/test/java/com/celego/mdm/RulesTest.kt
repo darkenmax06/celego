@@ -21,6 +21,15 @@ class RulesTest {
     }
 
     @Test
+    fun `quick settings lose only the buttons that cut the data`() {
+        assertEquals("bt,flashlight,custom(a/.B)", Rules.safeTiles("internet,bt,cell,flashlight,airplane,custom(a/.B)"))
+        assertEquals("bt,battery", Rules.safeTiles("bt,battery"))
+        listOf(null, "", "default", "internet").forEach {
+            assertEquals("bt,flashlight,dnd,rotation,battery", Rules.safeTiles(it))
+        }
+    }
+
+    @Test
     fun `hours follow the server's day numbers`() {
         val weekdays = setOf(1, 2, 3, 4, 5, 6)
         fun at(text: String, days: Set<Int> = weekdays) =

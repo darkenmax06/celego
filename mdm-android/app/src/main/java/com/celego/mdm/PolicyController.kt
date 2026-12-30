@@ -15,6 +15,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.UserManager
 import android.provider.MediaStore
+import android.provider.Settings
 import android.service.voice.VoiceInteractionService
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
@@ -67,7 +68,7 @@ class PolicyController(private val context: Context) {
             optional("private DNS") { dpm.setGlobalPrivateDnsModeOpportunistic(admin) }
         }
         optional("screen lock") { requireScreenLock(true) }
-        optional("status bar") { setQuickPanelBlocked(true) }
+        protectQuickPanel()
         setKiosk(policy)
     }
 
@@ -157,8 +158,22 @@ class PolicyController(private val context: Context) {
 
     /**
      * Before Android 13 the quick settings have a mobile data switch that ignores
-     * DISALLOW_CONFIG_MOBILE_NETWORKS. The only way to close it also hides notifications.
+     * DISALLOW_CONFIG_MOBILE_NETWORKS. Its button is removed, which needs a permission that
+     * only adb can give; without it the whole panel is closed, notifications included.
      */
+    fun protectQuickPanel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU || !isOwner || Policy.load(context) == null) return
+        val removed = canEditTiles() && runCatching {
+            val saved = Settings.Secure.getString(context.contentResolver, QS_TILES)
+            val safe = Rules.safeTiles(saved)
+            safe == saved || Settings.Secure.putString(context.contentResolver, QS_TILES, safe)
+        }.onFailure { Log.w(TAG, "quick settings not applied", it) }.getOrDefault(false)
+        optional("status bar") { setQuickPanelBlocked(!removed) }
+    }
+
+    private fun canEditTiles() =
+        context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
     private fun setQuickPanelBlocked(on: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) dpm.setStatusBarDisabled(admin, on)
     }
@@ -178,6 +193,8 @@ class PolicyController(private val context: Context) {
         suspend(openableApps().keys, false)
         optional("screen lock") { requireScreenLock(false) }
         optional("status bar") { setQuickPanelBlocked(false) }
+        // Empty brings back the buttons the phone came with.
+        if (canEditTiles()) optional("quick settings") { Settings.Secure.putString(context.contentResolver, QS_TILES, null) }
         if (isKioskHomeEnabled()) {
             dpm.setLockTaskPackages(admin, emptyArray())
             dpm.clearPackagePersistentPreferredActivities(admin, context.packageName)
@@ -292,6 +309,7 @@ class PolicyController(private val context: Context) {
 
     companion object {
         const val TAG = "CelegoMdm"
+        const val QS_TILES = "sysui_qs_tiles"
         private const val KEY_HIDDEN = "hidden"
         private const val SETTINGS = "com.android.settings"
         private val LOCK = Any()
