@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ActivityIndicator,
   Alert,
   AppState as PhoneState,
   BackHandler,
   FlatList,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -13,17 +12,17 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import * as Application from "expo-application";
 import * as Crypto from "expo-crypto";
 import * as Location from "expo-location";
 import * as ScreenCapture from "expo-screen-capture";
 import { File, Paths } from "expo-file-system";
 import { useCameraPermissions } from "expo-camera";
-import { ApiError, fetchAssignments, login, registerDevice, sendDelivery, sendIncident } from "./src/api";
+import { ApiError, login } from "./src/api";
 import { PhotoScreen, ScanScreen } from "./src/CameraScreens";
 import { findScanned } from "./src/scan";
-import { type AppState, type Assignment, EMPTY_STATE, loadState, type Place, saveState } from "./src/state";
+import { type Assignment, EMPTY_STATE, type Place } from "./src/state";
 import { styles } from "./src/styles";
+import { ensureLoaded, getState, startBackgroundSync, subscribe, sync, update } from "./src/sync";
 
 const SYNC_MS = 60_000;
 const LOCATION_WAIT_MS = 15_000;
@@ -47,15 +46,6 @@ async function currentPlace(): Promise<Place | null> {
     : null;
 }
 
-/** Stays the same while the app is installed; the office activates this code. */
-async function readDeviceId() {
-  if (Platform.OS === "android") return `DEV-${(Application.getAndroidId() ?? "").slice(-10).toUpperCase()}`;
-  const id = await Application.getIosIdForVendorAsync();
-  // iOS has none until the phone is unlocked for the first time after a restart.
-  if (!id) throw new Error("El iPhone todavía no está listo. Desbloquéalo e intenta de nuevo.");
-  return `IOS-${id.replace(/-/g, "").slice(-12)}`;
-}
-
 /** Moves a photo out of the camera's cache, which the system may empty. */
 function keepPhoto(uri: string, name: string) {
   const target = new File(Paths.document, name);
@@ -63,16 +53,8 @@ function keepPhoto(uri: string, name: string) {
   return target.uri;
 }
 
-function deletePhoto(uri: string) {
-  try {
-    new File(uri).delete();
-  } catch {
-    // Already gone.
-  }
-}
-
 export default function App() {
-  const [state, setState] = useState<AppState>(EMPTY_STATE);
+  const state = useSyncExternalStore(subscribe, getState);
   const [loaded, setLoaded] = useState(false);
   const [screen, setScreen] = useState<Screen>({ name: "home" });
   const [message, setMessage] = useState("");
@@ -81,93 +63,34 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [cameraPermission, requestCamera] = useCameraPermissions();
-  // Timers and uploads outlive a render: they read the latest state here.
-  const latest = useRef(state);
-  const syncing = useRef(false);
   const place = useRef<Promise<Place | null> | null>(null);
-
-  const update = useCallback(async (change: (current: AppState) => Partial<AppState>) => {
-    latest.current = { ...latest.current, ...change(latest.current) };
-    setState(latest.current);
-    await saveState(latest.current);
-  }, []);
 
   useEffect(() => {
     void ScreenCapture.preventScreenCaptureAsync();
-    void loadState()
-      .then((saved) => {
-        latest.current = saved;
-        setState(saved);
-      })
+    void ensureLoaded()
       .catch(() => setMessage("No se pudieron leer los datos guardados en el teléfono"))
       .finally(() => setLoaded(true));
   }, []);
 
-  /** Sends what is waiting, then brings the assigned cards. Runs on its own every minute. */
-  const sync = useCallback(async () => {
-    if (syncing.current || !latest.current.token) return;
-    syncing.current = true;
-    try {
-      const deviceId = await readDeviceId();
-      const status = await registerDevice(latest.current, deviceId);
-      if (status !== "ACTIVE") {
-        setMessage(`Este teléfono espera que la oficina lo active.\nCódigo: ${deviceId}`);
-        return;
-      }
-      for (const delivery of latest.current.deliveries) {
-        try {
-          await sendDelivery(latest.current, deviceId, delivery);
-          await update((s) => ({
-            deliveries: s.deliveries.filter((item) => item.id !== delivery.id),
-            assignments: s.assignments.filter((item) => item.cardId !== delivery.cardId),
-          }));
-          deletePhoto(delivery.receiptUri);
-          deletePhoto(delivery.idUri);
-        } catch (error) {
-          // No network or no session: the rest would fail too.
-          if (!(error instanceof ApiError) || error.status === 401) throw error;
-          await update((s) => ({
-            deliveries: s.deliveries.map((item) =>
-              item.id === delivery.id ? { ...item, lastError: error.message } : item,
-            ),
-          }));
-        }
-      }
-      for (const incident of latest.current.incidents) {
-        await sendIncident(latest.current, deviceId, incident);
-        await update((s) => ({ incidents: s.incidents.filter((item) => item.id !== incident.id) }));
-      }
-      const assignments = await fetchAssignments(latest.current, deviceId);
-      await update(() => ({ assignments, syncedAt: new Date().toISOString() }));
-      setMessage("");
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        await update(() => ({ token: "" }));
-        setMessage("Tu sesión venció. Entra de nuevo; tus entregas pendientes siguen guardadas.");
-      } else {
-        setMessage(
-          error instanceof ApiError
-            ? error.message
-            : "Sin conexión con Celego. Puedes seguir: las entregas se enviarán solas.",
-        );
-      }
-    } finally {
-      syncing.current = false;
-    }
-  }, [update]);
+  const refresh = useCallback(async () => {
+    const result = await sync();
+    if (result !== null) setMessage(result);
+  }, []);
 
   useEffect(() => {
     if (!loaded || !state.token) return;
-    void sync();
-    const timer = setInterval(() => void sync(), SYNC_MS);
+    void refresh();
+    // Without it deliveries still go out while the app is open.
+    startBackgroundSync().catch(() => undefined);
+    const timer = setInterval(() => void refresh(), SYNC_MS);
     const listener = PhoneState.addEventListener("change", (next) => {
-      if (next === "active") void sync();
+      if (next === "active") void refresh();
     });
     return () => {
       clearInterval(timer);
       listener.remove();
     };
-  }, [loaded, state.token, sync]);
+  }, [loaded, state.token, refresh]);
 
   // Android's back button returns to the list; from the list it leaves the app as usual.
   useEffect(() => {
@@ -185,9 +108,9 @@ export default function App() {
     try {
       const baseUrl = state.baseUrl.trim().replace(/\/+$/, "");
       const result = await login(baseUrl, state.email.trim(), password);
-      const waiting = latest.current.deliveries.length + latest.current.incidents.length;
-      if (waiting && latest.current.user && latest.current.user.id !== result.user.id) {
-        setMessage(`${latest.current.user.name} tiene entregas sin enviar en este teléfono. Debe entrar primero para enviarlas.`);
+      const { deliveries, incidents, user } = getState();
+      if (deliveries.length + incidents.length && user && user.id !== result.user.id) {
+        setMessage(`${user.name} tiene entregas sin enviar en este teléfono. Debe entrar primero para enviarlas.`);
         return;
       }
       setPassword("");
@@ -256,7 +179,7 @@ export default function App() {
       "Entrega guardada",
       found ? "Se envía a Celego en cuanto haya conexión." : "Se guardó sin ubicación porque el teléfono no la pudo obtener.",
     );
-    void sync();
+    void refresh();
   }
 
   async function reportProblem(card: Assignment) {
@@ -274,7 +197,7 @@ export default function App() {
     }));
     setNote("");
     setScreen({ name: "home" });
-    void sync();
+    void refresh();
   }
 
   const pendingCards = useMemo(() => {

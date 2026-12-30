@@ -29,6 +29,7 @@ module.exports = {
       },
     },
     plugins: [
+      "expo-background-task",
       [
         "expo-camera",
         {

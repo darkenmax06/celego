@@ -14,7 +14,8 @@ reparte solo como APK.
    tarjeta) y abre la cámara para dos fotos: acuse firmado y cédula. Si el código
    no se lee, se busca por nombre o por los últimos 4 y se toca **Entregar**.
 5. La entrega se guarda en el teléfono con el lugar y la hora, y se envía cuando
-   hay conexión. Las fotos se borran del teléfono al llegar a Celego.
+   hay conexión, aunque la app esté cerrada: Android la revisa más o menos cada 15
+   minutos. Las fotos se borran del teléfono al llegar a Celego.
 6. En Celego, la tarjeta queda como acuse recibido y muestra la pestaña
    **Entrega**.
 
