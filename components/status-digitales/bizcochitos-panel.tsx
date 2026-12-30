@@ -90,9 +90,10 @@ export function BizcochitosPanel() {
     const code = response.headers.get("x-bizcochito-code") ?? "Bizcochito";
     downloadBlob(
       await response.blob(),
-      responseFileName(response, `${code}.xlsx`),
+      responseFileName(response, `${code}.zip`),
     );
-    setMessage(`${code} generado y descargado correctamente`);
+    const withPhotos = response.headers.get("x-bizcochito-with-photos") ?? "0";
+    setMessage(`${code} generado y descargado correctamente. Tarjetas con fotos de la app: ${withPhotos}`);
     setGenerating(false);
     setPage(1);
     await loadData();
@@ -116,7 +117,7 @@ export function BizcochitosPanel() {
       responseFileName(
         response,
         mode === "original"
-          ? batch.originalFileName
+          ? `${batch.code}.zip`
           : `${batch.code}-datos-actuales.xlsx`,
       ),
     );
@@ -159,7 +160,8 @@ export function BizcochitosPanel() {
           </button>
         </div>
         <div className="border-t border-amber-100 bg-amber-50/70 px-5 py-3 text-xs text-amber-900">
-          Incluye todas las entregas digitales pendientes y marca únicamente el ciclo exportado.
+          Incluye todas las entregas digitales pendientes y marca únicamente el ciclo exportado. Descarga un zip con
+          el Excel y la carpeta de imágenes de las entregas hechas en la app.
         </div>
       </section>
 
@@ -209,7 +211,7 @@ export function BizcochitosPanel() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                       >
                         <Download size={15} />
-                        Original
+                        Original e imágenes
                       </button>
                       <button
                         type="button"

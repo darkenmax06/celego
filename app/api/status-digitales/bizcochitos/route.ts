@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiSession } from "@/lib/api-session";
 import { generateBizcochito } from "@/lib/bizcochito";
+import { bizcochitoZip } from "@/lib/bizcochito-zip";
 import { DIGITAL_DELIVERY_STATUSES } from "@/lib/card-transition";
 import { buildListEnvelope, compile } from "@/lib/list-query";
 import { bizcochitosListQuery } from "@/lib/list-query/descriptors/bizcochitos";
@@ -70,12 +71,12 @@ export async function POST(request: Request) {
     );
   }
 
-  return new NextResponse(new Uint8Array(result.file), {
+  const zip = await bizcochitoZip(result.batch.id);
+  if (!zip) throw new Error("BIZCOCHITO_FILE_MISSING");
+  return new NextResponse(zip.body, {
     status: 201,
     headers: {
-      "Content-Type":
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${result.batch.originalFileName}"`,
+      ...zip.headers,
       "X-Bizcochito-Code": result.batch.code,
       "X-Bizcochito-Id": result.batch.id,
     },
