@@ -52,6 +52,7 @@ class PolicyController(private val context: Context) {
         suspend(apps - blocked, false)
 
         grantOwnPermissions()
+        optional("delivery app permissions") { grantDeliveryPermissions() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             dpm.setLocationEnabled(admin, true)
             dpm.setUserControlDisabledPackages(admin, listOf(context.packageName))
@@ -139,6 +140,16 @@ class PolicyController(private val context: Context) {
             dpm.setPermissionGrantState(
                 admin, context.packageName, it, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
             )
+        }
+    }
+
+    /** Nobody is asked on a company phone, so nobody can answer no and deliver without a location. */
+    private fun grantDeliveryPermissions() {
+        if (runCatching { packages.getPackageInfo(DELIVERY_APP, 0) }.isFailure) return
+        listOf(
+            Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.CAMERA,
+        ).forEach {
+            dpm.setPermissionGrantState(admin, DELIVERY_APP, it, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
         }
     }
 
@@ -311,6 +322,7 @@ class PolicyController(private val context: Context) {
         const val TAG = "CelegoMdm"
         const val QS_TILES = "sysui_qs_tiles"
         private const val KEY_HIDDEN = "hidden"
+        private const val DELIVERY_APP = "com.celego.mensajeros"
         private const val SETTINGS = "com.android.settings"
         private val LOCK = Any()
 
