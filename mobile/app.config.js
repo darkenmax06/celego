@@ -5,11 +5,12 @@ module.exports = {
   expo: {
     name: "Celego Entregas",
     slug: "celego-mensajeros",
-    version: "0.2.0",
+    version: "0.2.1",
     orientation: "portrait",
     assetBundlePatterns: ["**/*"],
     android: {
       package: "com.celego.mensajeros",
+      versionCode: 2,
       allowBackup: false,
       // Added by default by the libraries; the app does not use them.
       blockedPermissions: [

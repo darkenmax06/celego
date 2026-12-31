@@ -5,7 +5,7 @@ import type { Assignment } from "./state";
 import { styles } from "./styles";
 
 /** Reads the receipt's barcode. The bank's QR is not requested, so it is ignored. */
-export function ScanScreen({ onCode, onCancel }: { onCode: (code: string) => Promise<boolean>; onCancel: () => void }) {
+export function ScanScreen({ onCode, onCancel }: { onCode: (code: string) => Promise<string | null>; onCancel: () => void }) {
   const busy = useRef(false);
   const rejected = useRef("");
   const [message, setMessage] = useState("Apunta al código de barras del acuse");
@@ -16,9 +16,11 @@ export function ScanScreen({ onCode, onCancel }: { onCode: (code: string) => Pro
     if (busy.current || code === rejected.current) return;
     busy.current = true;
     try {
-      if (!(await onCode(code))) {
+      setMessage("Buscando la tarjeta…");
+      const problem = await onCode(code);
+      if (problem) {
         rejected.current = code;
-        setMessage(`La tarjeta terminada en ${code.slice(-4)} no está entre tus asignadas`);
+        setMessage(problem);
       }
     } finally {
       busy.current = false;

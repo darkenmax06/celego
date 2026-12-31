@@ -20,12 +20,17 @@ import { useCameraPermissions } from "expo-camera";
 import { ApiError, login } from "./src/api";
 import { PhotoScreen, ScanScreen } from "./src/CameraScreens";
 import { findScanned } from "./src/scan";
-import { type Assignment, EMPTY_STATE, type Place } from "./src/state";
+import { type AppState as SavedState, type Assignment, EMPTY_STATE, type Place } from "./src/state";
 import { styles } from "./src/styles";
 import { ensureLoaded, getState, startBackgroundSync, subscribe, sync, update } from "./src/sync";
 
 const SYNC_MS = 60_000;
 const LOCATION_WAIT_MS = 15_000;
+
+function notDelivered({ assignments, deliveries }: Pick<SavedState, "assignments" | "deliveries">) {
+  const delivered = new Set(deliveries.map((item) => item.cardId));
+  return assignments.filter((item) => !delivered.has(item.cardId));
+}
 
 type Screen = { name: "home" } | { name: "scan" } | { name: "photos"; card: Assignment } | { name: "problem"; card: Assignment };
 
@@ -147,9 +152,15 @@ export default function App() {
     setScreen({ name: "photos", card });
   }
 
+  /** Returns why the receipt cannot be delivered, or null when it can. */
   async function onCode(code: string) {
-    const found = await findScanned(code, pendingCards);
-    if (!found.length) return false;
+    let found = await findScanned(code, notDelivered(state));
+    if (!found.length) {
+      // The office may have just assigned it. The answer also tells whether this phone may receive cards.
+      const problem = await sync();
+      found = await findScanned(code, notDelivered(getState()));
+      if (!found.length) return problem || `La tarjeta terminada en ${code.slice(-4)} no está entre tus asignadas`;
+    }
     if (found.length === 1) {
       openPhotos(found[0]);
     } else {
@@ -157,7 +168,7 @@ export default function App() {
       setMessage("Hay más de una tarjeta con ese número. Elige la correcta.");
       setScreen({ name: "home" });
     }
-    return true;
+    return null;
   }
 
   async function finish(card: Assignment, receiptUri: string, idUri: string) {
@@ -200,10 +211,7 @@ export default function App() {
     void refresh();
   }
 
-  const pendingCards = useMemo(() => {
-    const delivered = new Set(state.deliveries.map((item) => item.cardId));
-    return state.assignments.filter((item) => !delivered.has(item.cardId));
-  }, [state.assignments, state.deliveries]);
+  const pendingCards = useMemo(() => notDelivered(state), [state]);
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return pendingCards.filter((item) =>
